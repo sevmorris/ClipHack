@@ -4,6 +4,10 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.34.4] — 2026-11-30
+
+ClipHack now bundles FFmpeg 9.0.3. Processed clips are unchanged.
+
 **Changed**
 - **FFmpeg 9.0.3.** The bundled FFmpeg moves up from 9.0.2 to the newest bug-fix release on its branch. Processed clips are unchanged: in a comparison of the two builds over 17 test files, every stage came out bit-identical.
 
