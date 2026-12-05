@@ -226,14 +226,15 @@ Releases are made from `main` with `./release.sh <version>`. The script publishe
 2. Stops if the working tree is not clean, if the branch is not `main`, or if `origin/main` has commits that are not in the branch. It fetches the remote's tags, and stops if the version is already tagged or released, or is lower than the highest tag.
 3. Runs `scripts/check-shared.sh`. This compares the files marked "Shared verbatim across the sibling app repos" (`tools/dmg/`, `FFmpegProcess.swift`, `SelfUpdater.swift`, and the script itself) with the sibling repositories.
 4. Stops if there is no `release-notes/v<version>.md`. Use `--generated-notes` to use commit subjects instead. Write the CHANGELOG entry first, and put the same text in the notes file.
-5. Fetches FFmpeg and yt-dlp, then runs the tests. `--skip-tests` skips them, for an emergency release only.
-6. Changes the version and build number, builds, and signs yt-dlp, FFmpeg, the framework, and the app.
-7. Reads the minimum macOS from the built app, notarizes and staples the app, builds the DMG with its installer window, signs, notarizes and staples the DMG, and checks the mounted DMG.
-8. Commits the version change, changes the download links in this README and in the manual, and pushes the branch and the tag in one atomic push.
-9. Publishes the release. The notes end with a "Requires macOS" line and a `<!-- minimum-macos: … -->` marker, which the update check reads.
-10. Deletes all but the five newest release pages. It keeps the newest release for each older minimum macOS, and it never deletes tags.
+5. Stops unless the CI run (`.github/workflows/ci.yml`) for the commit being released has finished and passed. Push the commit and let CI finish first. `--allow-red-ci` releases anyway, with a warning.
+6. Fetches FFmpeg and yt-dlp, then runs the tests. `--skip-tests` skips them, for an emergency release only.
+7. Changes the version and build number, builds, and signs yt-dlp, FFmpeg, the framework, and the app.
+8. Reads the minimum macOS from the built app, notarizes and staples the app, builds the DMG with its installer window, signs, notarizes and staples the DMG, and checks the mounted DMG.
+9. Commits the version change, changes the download links in this README and in the manual, and pushes the branch and the tag in one atomic push.
+10. Publishes the release. The notes end with a "Requires macOS" line and a `<!-- minimum-macos: … -->` marker, which the update check reads.
+11. Deletes all but the five newest release pages. It keeps the newest release for each older minimum macOS, and it never deletes tags.
 
-If the script stops before step 8, it removes the version change.
+If the script stops before step 9, it removes the version change.
 
 ## Processing Pipeline
 
