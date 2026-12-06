@@ -4,6 +4,9 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+**Changed**
+- **yt-dlp 2026.12.06.** The bundled downloader moves up from 2026.11.23. Among its changes, YouTube's player handling is reworked and its default clients adjusted, Facebook downloads can impersonate a browser, and login and proxy credentials are no longer passed along when a download follows a redirect. A test download through ClipHack's own settings came out the same as before.
+
 ## [1.34.4] — 2026-11-30
 
 ClipHack now bundles FFmpeg 9.0.3. Processed clips are unchanged.
