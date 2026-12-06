@@ -125,7 +125,7 @@ final class YtDlpServiceTests: XCTestCase {
     }
 
     func testArgumentsUseVersionedRemoteComponentsSyntax() {
-        // yt-dlp ignores bare "ejs" as unsupported (checked on 2026.11.23).
+        // yt-dlp ignores bare "ejs" as unsupported (checked on 2026.12.06).
         XCTAssertEqual(value(after: "--remote-components", in: args()), "ejs:github")
     }
 
