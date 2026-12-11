@@ -462,6 +462,12 @@
       <p>Integrated loudness is measured using the BS.1770 algorithm: the signal is K-weighted (a frequency weighting that models human loudness perception), then measured in non-overlapping 400 ms blocks. Blocks below −70 LUFS are excluded as silence. Blocks below the relative threshold (−10 LU below the mean of the ungated measurement) are also excluded — this prevents quiet passages from pulling the integrated loudness down.</p>
       <p>The result is a single number in LUFS representing the perceived loudness of the perceptible content in the file.</p>
 
+      <h3>Channels</h3>
+      <p>Each block's loudness is the sum of its channels' K-weighted energy, as BS.1770 specifies, so a stereo file reads what FFmpeg's <code>ebur128</code> filter and other BS.1770 meters show. Two identical channels read 3.01 dB above either one alone, because the second channel adds as much energy as the first. A mono file is one channel, so it reads 3 dB below the same audio copied onto both channels of a stereo file, which is also what those meters show. ClipHack 1.34.6 and earlier averaged the channels instead of summing them, so a stereo file read about 3 dB low; mono readings were already right.</p>
+      <p>Every channel counts equally. BS.1770 weights a surround file's rear channels at about +1.5 dB and leaves out the LFE, which ClipHack does not tell apart, so a file of more than two channels can read slightly off.</p>
+      <p>ClipHack's figure can still differ from those meters by a tenth or two of a LU on short or broken-up material. Its 400 ms blocks do not overlap, where BS.1770 steps them every 100 ms, and a clip's last, shorter block is counted too. On steady material it reads within a few hundredths.</p>
+      <p>Loudness normalization doesn't use this figure: FFmpeg's <code>loudnorm</code> takes its own measurement in its first pass.</p>
+
       <h3>Noise floor warning</h3>
       <p>When the noise floor is high relative to the speech content, the gating algorithm may include noise frames in the loudness measurement, making the result artificially high. ClipHack detects this condition and shows a warning badge on the file. The measurement is still displayed — it's just flagged as potentially unreliable.</p>
     </section>
