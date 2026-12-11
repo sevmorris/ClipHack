@@ -302,6 +302,7 @@
     <a href="#limiter">Brick-Wall Limiter</a>
     <a class="section-head" href="#">Reference</a>
     <a href="#lufs">LUFS Measurement</a>
+    <a href="#playback">Playback &amp; the Waveform</a>
     <a href="#ffmpeg">FFmpeg Pipeline</a>
   </nav>
 
@@ -401,10 +402,10 @@
       <h3>Bidirectional processing</h3>
       <p><code>dynaudnorm</code> is "bidirectional" because it uses a lookahead window to analyze upcoming audio before applying gain. This allows it to smoothly transition between gain levels without the pumping or breathing artifacts common in traditional hardware compressors or AGV (Automatic Gain Control) circuits.</p>
 
-      <h3>Aggressiveness mapping</h3>
-      <p>The "Aggressiveness" slider in ClipHack (0.0 to 1.0) maps to three key <code>dynaudnorm</code> parameters:</p>
+      <h3>Strength mapping</h3>
+      <p>The STRENGTH knob in the signal chain runs from 0.0 to 1.0 underneath, shown as Gentle, Low, Medium, High and Aggressive. It maps to three key <code>dynaudnorm</code> parameters:</p>
       <ul>
-        <li><strong>Frame length (f):</strong> The analysis window. High aggressiveness uses shorter windows (150ms) to react more quickly to level changes; low aggressiveness uses longer windows (500ms) for smoother transitions.</li>
+        <li><strong>Frame length (f):</strong> The analysis window. A stronger setting uses shorter windows (150ms) to react more quickly to level changes; a gentler one uses longer windows (500ms) for smoother transitions.</li>
         <li><strong>Gaussian window size (g):</strong> The smoothing window. Aggressive settings use fewer frames for smoothing (g=15), while gentle settings use more (g=31).</li>
         <li><strong>Maximum gain (m):</strong> The gain ceiling. Gentle settings cap correction at 2x (+6 dB), while aggressive settings allow up to 6x (+15 dB) gain correction.</li>
       </ul>
@@ -443,6 +444,7 @@
     <section id="limiter">
       <h2>Brick-Wall Limiter</h2>
       <p>The limiter is the final stage and cannot be disabled. It prevents any sample from exceeding the configured ceiling, regardless of what the upstream stages produced.</p>
+      <p>It looks 5 ms ahead, so that its gain is already down when a peak arrives, and it compensates for that look-ahead: the output starts when the source does and ends with it. Earlier versions did not, and every processed clip came out 5 ms late, with the last 5 ms of the source missing.</p>
 
       <h3>True peak vs. sample peak</h3>
       <p>Digital audio is stored as discrete samples. When you convert samples back to a continuous signal (D/A conversion), the reconstructed waveform can exceed the highest sample value — this is called an inter-sample peak or true peak. A sample peak limiter will show 0 dBFS on a meter, but the analog signal may clip.</p>
@@ -465,11 +467,33 @@
       <h3>Channels</h3>
       <p>Each block's loudness is the sum of its channels' K-weighted energy, as BS.1770 specifies, so a stereo file reads what FFmpeg's <code>ebur128</code> filter and other BS.1770 meters show. Two identical channels read 3.01 dB above either one alone, because the second channel adds as much energy as the first. A mono file is one channel, so it reads 3 dB below the same audio copied onto both channels of a stereo file, which is also what those meters show. ClipHack 1.34.6 and earlier averaged the channels instead of summing them, so a stereo file read about 3 dB low; mono readings were already right.</p>
       <p>Every channel counts equally. BS.1770 weights a surround file's rear channels at about +1.5 dB and leaves out the LFE, which ClipHack does not tell apart, so a file of more than two channels can read slightly off.</p>
+      <p>Each channel of a stereo file is also measured on its own, as a mono file of that channel would be, so that playback can match an output made from one channel against that channel of the source.</p>
       <p>ClipHack's figure can still differ from those meters by a tenth or two of a LU on short or broken-up material. Its 400 ms blocks do not overlap, where BS.1770 steps them every 100 ms, and a clip's last, shorter block is counted too. On steady material it reads within a few hundredths.</p>
       <p>Loudness normalization doesn't use this figure: FFmpeg's <code>loudnorm</code> takes its own measurement in its first pass.</p>
 
       <h3>Noise floor warning</h3>
       <p>When the noise floor is high relative to the speech content, the gating algorithm may include noise frames in the loudness measurement, making the result artificially high. ClipHack detects this condition and shows a warning badge on the file. The measurement is still displayed — it's just flagged as potentially unreliable.</p>
+
+    </section>
+
+    <!-- PLAYBACK -->
+    <section id="playback">
+      <h2>Playback &amp; the Waveform</h2>
+      <p>The waveform plays, and after processing it plays the source and the output at the same moment, so the processing can be heard rather than only read off the stats.</p>
+
+      <h3>Two players, one clock</h3>
+      <p>Playback runs one <code>AVAudioEngine</code> with two player nodes, one for the source and one for the output, started at the same host time. Both play all the time; switching ramps one's volume down and the other's up over 30 ms, so the two can never drift apart and a switch has no click. Each file is read from disk in half-second chunks, so a long clip never sits in memory whole. A mono file, or the one channel of a stereo source that a mono output was made from, plays in both speakers. ClipHack never trims, so the source and the output share a timeline and a switch lands on the same moment in each.</p>
+
+      <h3>One timeline</h3>
+      <p>The output is made by FFmpeg, and the waveform and playback read files through macOS. For almost every format the two agree on where the audio starts, but not for MPEG audio, whose decoders run late and whose encoders pad the start. An MP3 encoded by LAME (most of them) carries a tag saying how much its encoder padded. FFmpeg trims that padding and its decoder's delay, but macOS reads the tag only in an MPEG-1 stereo file. In a mono MP3, or one at 24 kHz or below, macOS trims only its decoder's 529 samples and plays 576 samples late: 12 ms at 48 kHz. An MP3 with no tag is the other way round: FFmpeg trims nothing, macOS still trims 529 samples, and macOS plays early. An MP2 differs by 241 samples the same way.</p>
+      <p>So ClipHack reads every file on FFmpeg's timeline. When it opens an MPEG audio file, it reads the first frame's tag as FFmpeg does, asks macOS what it trimmed, and moves its reading by the difference. Where macOS starts early, it adds silence in front. A tagged MP3 is also cut to the length the tag gives. The waveform, playback and the length on the format line all use this reading, so the source's waveform and audio line up with the output's to the sample. FLAC, ALAC, AAC and WAV need no correction. The stats, LUFS included, are still measured on macOS's reading; the difference is a few milliseconds of near-silence at the ends.</p>
+
+      <h3>Matching loudness</h3>
+      <p>With Match Loudness on, the louder side is turned down to the quieter side's integrated loudness, and nothing is ever turned up, so matching cannot clip. The two are compared as they reach the listener. A stereo file sounds as loud as its LUFS figure says. A mono file plays in both speakers, which adds the second speaker's energy, so it sounds 3 dB louder than its figure, and the match counts it that way. When the output is one channel of the source, the source is matched by that channel's own measurement, not by the file's. A file with more than two channels, or one too quiet to measure, plays at its own level.</p>
+
+      <h3>The waveform's detail</h3>
+      <p>Analysis keeps a min/max pyramid of each file: every channel's lowest and highest sample of each 512 frames, with coarser levels above it, each half the one below. A zoomed waveform reads the coarsest level that still gives a bin per point. Closer than one bin, it reads the samples in view straight from the file, and at the closest zoom, 10 ms across the waveform, it draws a line through the samples themselves. Drawing the lowest and the highest sample rather than a mirrored peak keeps the sign of the audio, so a clipped stretch shows on the rail it hit.</p>
+      <p>The zoom is kept in seconds, not samples, so the source and the output keep the same stretch in view when their sample rates differ. While playing, the view turns a page when the playhead reaches its edge. A pan or zoom away from the playhead holds the view until the playhead is back in it.</p>
     </section>
 
     <!-- FFMPEG PIPELINE -->

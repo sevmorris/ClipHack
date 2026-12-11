@@ -16,7 +16,7 @@ enum AudioAnalyzer {
     }
 
     private static func gatherInfo(url: URL) throws -> FileInfo {
-        let file = try AVAudioFile(forReading: url)
+        let file = try AlignedAudioFile(forReading: url)
         let fmt = file.fileFormat
         let sr = fmt.sampleRate
         let dur = sr > 0 ? Double(file.length) / sr : 0
@@ -94,6 +94,9 @@ enum AudioAnalyzer {
         var blockCurrentFrames = 0
         var blockMeanSqs = [Double]()
         var blockRmsValues = [Double]()
+        // Each channel's own share of every block, for its loudness alone.
+        // Kept only when there are two or more channels to tell apart.
+        var channelBlockMeanSqs = [[Double]](repeating: [], count: channels >= 2 ? channels : 0)
 
         file.framePosition = 0
         var sumSquares: Double = 0
@@ -143,6 +146,11 @@ enum AudioAnalyzer {
 
                 blockCurrentFrames += 1
                 if blockCurrentFrames >= blockFrames {
+                    if !channelBlockMeanSqs.isEmpty {
+                        for ch in 0..<channels {
+                            channelBlockMeanSqs[ch].append(blockChannelSumSq[ch] / Double(blockCurrentFrames))
+                        }
+                    }
                     blockMeanSqs.append(summedMeanSquare(blockChannelSumSq, frames: blockCurrentFrames))
 
                     let blockRms = sqrt(blockMonoSumSq / Double(blockCurrentFrames))
@@ -158,6 +166,11 @@ enum AudioAnalyzer {
 
         // Flush partial last block
         if blockCurrentFrames > 0 {
+            if !channelBlockMeanSqs.isEmpty {
+                for ch in 0..<channels {
+                    channelBlockMeanSqs[ch].append(blockChannelSumSq[ch] / Double(blockCurrentFrames))
+                }
+            }
             blockMeanSqs.append(summedMeanSquare(blockChannelSumSq, frames: blockCurrentFrames))
 
             let blockRms = sqrt(blockMonoSumSq / Double(blockCurrentFrames))
@@ -184,7 +197,16 @@ enum AudioAnalyzer {
             noiseFloor = nil
         }
 
-        return AudioStats(rms: rmsDb, peak: peakDb, crest: crestDb, lufs: lufs, noiseFloor: noiseFloor)
+        return AudioStats(
+            rms: rmsDb,
+            peak: peakDb,
+            crest: crestDb,
+            lufs: lufs,
+            noiseFloor: noiseFloor,
+            channelLUFS: channelBlockMeanSqs.isEmpty
+                ? nil
+                : channelBlockMeanSqs.map { computeGatedLUFS(blockMeanSqs: $0) }
+        )
     }
 
     /// One block's loudness energy: the channels' K-weighted mean squares

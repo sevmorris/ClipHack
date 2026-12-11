@@ -21,6 +21,9 @@ ClipHack is an internal tool. It prepares third-party audio clips (for example: 
 * **Dynamic leveling:** The tool uses `dynaudnorm` for bidirectional leveling. This makes the audio level of different speakers consistent. It uses mirror padding to stop boundary artifacts.
 * **Loudness normalization:** The tool does a two-pass EBU R128 normalization. You set the target level (for example, -18 LUFS). The tool applies one fixed gain when that gain keeps the true peaks under the ceiling. If the gain would push them over, FFmpeg normalizes dynamically instead.
 * **Peak control:** The tool applies a brick-wall limiter at the native sample rate, holding sample peaks at the ceiling you set (from -6 dB to -1 dB).
+* **Signal chain:** The processing settings are in a row of cards along the bottom of the window, in the order that the tool applies them.
+* **Playback and comparison:** You can play a file from its waveform. After processing, you can switch between the source and the output at the same moment, at the same loudness.
+* **Zoom:** You can zoom the waveform in until you see each sample.
 * **Download from URL:** You can paste or drop a web link into the application. The tool downloads the audio into the file list. It uses the included yt-dlp software.
 * **Sessions:** The tool always works in the newest episode folder of your show. Downloads and processed audio go to that episode's `clips` folder. A temporary session sends them to the Desktop, or to a folder you choose for that session.
 * **The cut in the file name:** You can record the part of a clip that you want, for example `1:13 to :55`. The tool puts it in the file name and in the episode's notes file.
@@ -112,6 +115,20 @@ To remove the selected rows from the list, push **Delete**. To remove all the ro
 
 To record the cut of a clip, right-click the row and select **Set Cut…**. Type the part of the clip that you want, for example `1:13 to :55` or `:18 to end`. The tool renames the file on your disk: the cut goes on the end of the file name, with a period for each colon. The tool also writes the cut in the notes file. The row shows the cut below the file name. When you process the clip, the processed file keeps the cut in its name. To change the cut, select **Change Cut…**. The new cut replaces the old cut in the file name. To remove the cut, select **Change Cut…** and delete the text. You can use **Set Cut…** for a downloaded clip too. You cannot set a cut while the tool analyzes or processes the clip. In a temporary session, the tool puts the cut in the file name only.
 
+## Playback and Zoom
+
+Select a file to play it. A line on the waveform shows the position.
+
+* **Space:** Start or stop playback.
+* **Click the waveform:** Move playback to that point.
+* **Left Arrow and Right Arrow:** Move playback 5 seconds back or forward.
+* **S:** After processing, switch between the source and the output. Playback continues at the same point. You can also click **SOURCE** or **OUTPUT**.
+* **Pinch, or Command and scroll:** Zoom the waveform in or out at the pointer. A two-finger double tap zooms in, or shows all of the file again.
+* **Command + =, Command + − and Command + 0:** **Zoom In**, **Zoom Out** and **Show Whole File**, in the **View** menu.
+* **Swipe, or the scroll wheel:** When the waveform is zoomed, move along the file. You can also drag the box in the small view of the file below the waveform.
+
+**Match Loudness** is on by default. It plays the louder file at the level of the quieter file, so you hear what the processing did, not a change in level. It never makes a file louder. If the output is one channel of the source, **SOURCE** plays only that channel.
+
 ## Sessions
 
 One episode is one folder. The folder's name is the session title:
@@ -147,7 +164,7 @@ To save your own preset, select **Save Current Settings…**. To delete one of y
 
 ## Trash Originals
 
-This setting is on by default. After the tool writes a processed file, it moves the source file to the Trash. Before it does this, it makes sure that the processed file is on the disk. If a file is not processed, the tool keeps the source file. If a disk has no Trash, for example a network disk, the tool keeps the source files and tells you. To get a file back, look in the Trash.
+This setting is on by default. After the tool writes a processed file, it moves the source file to the Trash. Before it does this, it makes sure that the processed file is on the disk. If a file is not processed, the tool keeps the source file. If a disk has no Trash, for example a network disk, the tool keeps the source files and tells you. To get a file back, look in the Trash. **SOURCE** plays a source file from the Trash until you empty the Trash.
 
 ## Output Folder
 

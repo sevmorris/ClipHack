@@ -22,8 +22,8 @@ final class OriginalFileTrashTests: XCTestCase {
         sizes: [String: Int] = [:],
         throwing error: Error? = nil,
         recorder: Recorder = Recorder()
-    ) -> (refusal: OriginalFileTrash.Refusal?, trashed: [URL]) {
-        let refusal = OriginalFileTrash.trash(
+    ) -> (refusal: OriginalFileTrash.Refusal?, trashedTo: URL?, trashed: [URL]) {
+        let outcome = OriginalFileTrash.trash(
             original: original,
             output: output,
             fileExists: { existing.contains($0.path) },
@@ -31,9 +31,13 @@ final class OriginalFileTrashTests: XCTestCase {
             trashItem: { url in
                 if let error { throw error }
                 recorder.trashed.append(url)
+                return URL(fileURLWithPath: "/Users/someone/.Trash").appendingPathComponent(url.lastPathComponent)
             }
         )
-        return (refusal, recorder.trashed)
+        switch outcome {
+        case .success(let trashedTo): return (nil, trashedTo, recorder.trashed)
+        case .failure(let refusal): return (refusal, nil, recorder.trashed)
+        }
     }
 
     func testTrashesOriginalWhenOutputIsPresentAndNonEmpty() {
@@ -44,6 +48,8 @@ final class OriginalFileTrashTests: XCTestCase {
         )
         XCTAssertNil(result.refusal)
         XCTAssertEqual(result.trashed, [original])
+        XCTAssertEqual(result.trashedTo?.path, "/Users/someone/.Trash/take.wav",
+                       "Where the Trash put the source is passed on, so it can still play.")
     }
 
     func testKeepsOriginalWhenOutputIsMissing() {

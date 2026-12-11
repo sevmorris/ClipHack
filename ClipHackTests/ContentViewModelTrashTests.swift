@@ -31,11 +31,27 @@ final class ContentViewModelTrashTests: XCTestCase {
 
         let refusals = vm.trashOriginals(
             for: [JobResult(id: item.id, input: input, output: output)],
-            trash: { _, _ in nil }
+            trash: { _, _ in .success(nil) }
         )
 
         XCTAssertTrue(refusals.isEmpty)
         XCTAssertTrue(vm.files[0].originalTrashed)
+    }
+
+    /// The source stays playable from the Trash, for SOURCE beside OUTPUT.
+    func testRecordsWhereTheTrashPutTheSource() {
+        let item = FileItem(url: input)
+        let vm = makeViewModel(files: [item])
+        let inTrash = URL(fileURLWithPath: "/Users/someone/.Trash/take.wav")
+
+        _ = vm.trashOriginals(
+            for: [JobResult(id: item.id, input: input, output: output)],
+            trash: { _, _ in .success(inTrash) }
+        )
+
+        XCTAssertEqual(vm.files[0].trashedURL, inTrash)
+        XCTAssertEqual(vm.files[0].sourceAudioURL, inTrash)
+        XCTAssertEqual(vm.files[0].url, input, "The row keeps the name it was added under.")
     }
 
     /// An original that vanished on its own is still gone — the row should say so,
@@ -46,7 +62,7 @@ final class ContentViewModelTrashTests: XCTestCase {
 
         let refusals = vm.trashOriginals(
             for: [JobResult(id: item.id, input: input, output: output)],
-            trash: { _, _ in .originalMissing }
+            trash: { _, _ in .failure(.originalMissing) }
         )
 
         XCTAssertTrue(refusals.isEmpty)
@@ -59,7 +75,7 @@ final class ContentViewModelTrashTests: XCTestCase {
 
         let refusals = vm.trashOriginals(
             for: [JobResult(id: item.id, input: input, output: output)],
-            trash: { _, _ in .trashFailed("The volume doesn't support a Trash.") }
+            trash: { _, _ in .failure(.trashFailed("The volume doesn't support a Trash.")) }
         )
 
         XCTAssertEqual(refusals.count, 1)
@@ -74,7 +90,7 @@ final class ContentViewModelTrashTests: XCTestCase {
 
         let refusals = vm.trashOriginals(
             for: [JobResult(id: item.id, input: input, output: output)],
-            trash: { _, _ in .outputNotUsable }
+            trash: { _, _ in .failure(.outputNotUsable) }
         )
 
         XCTAssertEqual(refusals.count, 1)
@@ -94,7 +110,7 @@ final class ContentViewModelTrashTests: XCTestCase {
                 JobResult(id: bad.id, input: bad.url, output: output)
             ],
             trash: { original, _ in
-                original.lastPathComponent == "bad.wav" ? .trashFailed("nope") : nil
+                original.lastPathComponent == "bad.wav" ? .failure(.trashFailed("nope")) : .success(nil)
             }
         )
 
@@ -108,7 +124,7 @@ final class ContentViewModelTrashTests: XCTestCase {
 
         let refusals = vm.trashOriginals(
             for: [JobResult(id: UUID(), input: input, output: output)],
-            trash: { _, _ in XCTFail("Should not trash a file with no row"); return nil }
+            trash: { _, _ in XCTFail("Should not trash a file with no row"); return .success(nil) }
         )
 
         XCTAssertTrue(refusals.isEmpty)

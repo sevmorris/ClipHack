@@ -29,11 +29,23 @@ public struct HelpView: View {
                 }
                 section("Getting Started") {
                     steps([
-                        "Set your sample rate, ceiling, and any processing options.",
+                        "Set the processing in the signal chain along the bottom of the window, and the sample rate and channels in the panel on the right.",
                         "Drag and drop audio or video files onto the window — or drop a folder, and ClipHack adds every audio file inside it.",
                         "Click Process.",
                         "Output files are saved in the newest episode's clips folder (see Sessions), or beside the originals when no show folder is set."
                     ])
+                }
+                section("Playback and Zoom") {
+                    text("Select a file to play it. The play button and the time are above the waveform, and a line on the waveform shows the position.")
+                    definition("Space", "Starts or stops playback.")
+                    definition("Click the waveform", "Moves playback to that point.")
+                    definition("← and →", "Moves playback back or forward 5 seconds.")
+                    definition("S", "After processing, changes between the source and the output. Playback continues at the same point, and the waveform, the stats and the format line follow. You can also click SOURCE or OUTPUT.")
+                    definition("Pinch, or ⌘ and scroll", "Zooms the waveform in or out at the pointer. At the closest zoom you can see each sample. A two-finger double tap zooms in, or shows the whole file again.")
+                    definition("⌘=, ⌘− and ⌘0", "Zoom In, Zoom Out and Show Whole File, in the View menu. They zoom at the playhead when it is in view.")
+                    definition("Swipe, or the scroll wheel", "When zoomed, moves along the file. A time ruler and a small view of the whole file show under a zoomed waveform: drag the box in the small view, or click elsewhere in it, to move.")
+                    text("Match Loudness, on by default, plays the louder of the source and the output at the level of the quieter one, so switching lets you hear what the processing did rather than a change in level. It never makes either one louder, and its caption says which side it turned down and by how much. When the output is one channel of the source, SOURCE plays only that channel, in both speakers, and the row says which.")
+                    text("Once Trash Originals has moved a source to the Trash, SOURCE plays it from there. Empty the Trash and only the output is left to play.")
                 }
                 section("Download from URL") {
                     text("Click the link button in the toolbar (⌘L), or drop a web link onto the window, to download a clip's audio into the file list. Video sources are saved as audio only (native codec, no re-encode) into the newest episode's clips folder (see Sessions), or ~/Music/ClipHack when no show folder is set.")
@@ -74,17 +86,19 @@ public struct HelpView: View {
                         "Brick-wall limiting that holds sample peaks at your ceiling."
                     ])
                     text("Output format: 24-bit WAV")
+                    text("The signal chain along the bottom of the window shows these stages in order, with each one's settings.")
                 }
                 section("Settings") {
-                    text("These apply to every file in the queue. The one exception is channel handling, which a clip can override for itself — see **Per-clip output channels** below.")
+                    text("These apply to every file in the queue. The processing is set in the signal chain along the bottom of the window; the sample rate, the channels, Trash Originals and the output folder are in the panel on the right. Turn a knob by dragging up or down, by scrolling over it, or by clicking it and using the arrow keys. The one exception is channel handling, which a clip can override for itself — see **Per-clip output channels** below.")
                     definition("Sample Rate", "Output sample rate — 44.1 kHz or 48 kHz.")
                     definition("Mono / Stereo", "Mono outputs one channel. Stereo outputs two, and a mono source becomes dual mono; a source with more than two channels keeps them.")
                     definition("Left / Right", "For mono output from a stereo source, the channel to keep. ClipHack takes that channel rather than mixing the two down. Off while Stereo is selected.")
-                    definition("Ceiling", "Brick-wall limiter ceiling, from -6 dB to -1 dB. Sets the maximum peak level of the output.")
-                    definition("High Pass", "High-pass filter cutoff — three options. DC Block (20 Hz): removes DC offset only, passes all audible content including bass fundamentals. 40 Hz: removes subsonic rumble while preserving music bass. 80 Hz: standard voice HPF, removes proximity effect and handling noise.")
-                    definition("Dynamic Leveling", "Enables bidirectional dynamic normalization (dynaudnorm). Lifts quiet voices and tames loud ones. Best for panel recordings, live Q&As, or multi-guest interviews where voices are at inconsistent levels — not for regular solo voice use. Aggressiveness controls how quickly and strongly the leveling responds.")
+                    definition("High Pass", "High-pass filter cutoff — three options. DC (20 Hz): removes DC offset only, passes all audible content including bass fundamentals. 40 Hz: removes subsonic rumble while preserving music bass. 80 Hz: standard voice HPF, removes proximity effect and handling noise.")
+                    definition("Dynamic Leveling", "Enables bidirectional dynamic normalization (dynaudnorm). Lifts quiet voices and tames loud ones. Best for panel recordings, live Q&As, or multi-guest interviews where voices are at inconsistent levels — not for regular solo voice use. Strength, from Gentle to Aggressive, controls how quickly and strongly the leveling responds.")
                     definition("Loudness Norm", "Enables two-pass EBU R128 loudness normalization. It applies one fixed gain when that gain keeps true peaks under the ceiling; when it would push them over, FFmpeg normalizes dynamically instead. Runs before the limiter.")
                     definition("Target", "Loudness normalization target in LUFS, from -35 to -14. -18 LUFS is a common podcast insertion target.")
+                    definition("Limiter", "Brick-wall limiter ceiling, from -6 dB to -1 dB, applied to sample peaks. Always on: it sets the maximum peak level of the output.")
+                    definition("Output", "The last card in the chain sums up what comes out: a 24-bit WAV at the panel's sample rate, in stereo or one named channel.")
                     definition("Trash Originals", "On by default. Moves each source file to the Trash once its processed output is written — the output is checked on disk first, and a file that fails to process is always kept. Recover anything you want back from the Trash. Reusing the link of a downloaded clip whose audio has been trashed doesn't fetch it again on its own: ClipHack asks, and Download Again fetches it.")
                     definition("Output Directory", "Where processed files go. Following the newest episode points it at that episode's clips folder; with no show folder set, output goes beside the source file. Choose… sets another folder until the next episode arrives, and Reset goes back to beside the source. In a temporary session they change only that session's folder; see Sessions.")
                 }

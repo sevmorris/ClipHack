@@ -4,8 +4,37 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+The waveform plays, and after processing it switches between the source and the output at the same moment, at matched loudness. It zooms down to single samples, and the processing settings move into a signal chain along the bottom of the window.
+
+**Added**
+- **Play a clip from the waveform.** A row above the waveform holds a play button and the time. **Space** plays and pauses, a click on the waveform moves the playhead there, and **←** and **→** move five seconds back or forward. A line on the waveform shows the position.
+- **Compare the source and the output at the same moment.** After processing, the row shows **SOURCE** and **OUTPUT** tags. Click one, or press **S**, to switch: playback carries on from the same position, and the waveform, the stats and the format line follow. ClipHack never trims, so the two share a timeline. When the output is one channel of a stereo source, SOURCE plays that channel alone, in both speakers, and the row says which.
+- **MP3 and MP2 sources line up with their outputs to the sample.** macOS and FFmpeg disagree about where some MPEG audio starts. A mono MP3, or one at 24 kHz and below, played 12–13 ms behind its output in macOS's reading. An MP3 with no LAME tag played 11 ms ahead, and an MP2 5 ms ahead. The waveform, playback and the length on the format line now read every file as FFmpeg does, so a switch lands on the same sample and the two waveforms line up at the closest zoom. A tagged MP3's length is now the one its tag gives, without the encoder's padding.
+- **SOURCE plays a trashed original.** With Trash Originals on, the source of a processed clip is played from the Trash, where it went, until the Trash is emptied.
+- **Match Loudness**, on by default, turns the louder of the two down to the quieter one's integrated loudness, so switching compares the processing rather than the level. It never turns anything up. Its caption says which side it turned down and by how much, such as `source −6.2 dB`. For an output made from one channel, the source is matched by that channel's own loudness. The setting is kept between launches.
+- **Zoom the waveform.** Pinch on the trackpad, or hold ⌘ and scroll, to zoom in or out at the pointer; a two-finger double tap zooms in, or shows the whole file again. The View menu has **Zoom In** (⌘=), **Zoom Out** (⌘−) and **Show Whole File** (⌘0), which zoom at the playhead when it is in view. At the closest zoom 10 ms fills the waveform and each sample shows. A two-finger swipe or a mouse's scroll wheel moves along the file, and the view follows playback a page at a time.
+- **A time ruler and a small view of the whole file** show under a zoomed waveform. A box in the small view marks what the waveform shows: drag it, or click elsewhere in the small view, to move. The hover readout gives the time under the pointer to the precision of the zoom.
+- **A signal chain along the bottom of the window.** The processing settings are a row of cards in the order they run, joined by arrows: HIGH PASS, DYNAMIC LEVELING with a STRENGTH knob, LOUDNESS NORM with a TARGET knob, LIMITER, and an OUTPUT card that sums up the format. A stage that is off is greyed. Knobs turn by dragging, scrolling or the arrow keys.
+
+**Changed**
+- **The settings panel holds the output format and the folders.** Sample rate, channels, the mono channel, Trash Originals and the output folder stay in the panel on the right; the ceiling, the high pass, Dynamic Leveling and Loudness Norm move into the signal chain. Aggressiveness is now **Strength**, labelled Gentle to Aggressive, and Ceiling is **Limiter**.
+- **A format line under the clip's name** gives the side on show — format, sample rate, channels, bit depth, length and bit rate — with a SOURCE or OUTPUT tag once the clip is processed.
+- **The waveform keeps the sign of the audio.** It draws each moment's lowest and highest sample, where it used to draw the peak mirrored about the centre line, so a clipped stretch shows on the rail it hit.
+- **The stats wrap onto a second row** when the waveform pane is too narrow for them, rather than scroll sideways.
+- **The window is at least 1000 × 640 points**, up from 780 × 500, to fit the signal chain.
+
 **Fixed**
 - **Stereo loudness reads right.** The LUFS figure for a stereo file now follows ITU-R BS.1770, which sums the channels' energy where ClipHack averaged it, so stereo files read about 3 dB higher than before and agree with FFmpeg's `ebur128` filter and other BS.1770 meters. A stereo speech clip that read −17.8 LUFS now reads −14.8, as `ebur128` has it. Mono files read as before. Processing is unchanged: loudness normalization takes FFmpeg's own measurement, not this figure.
+- **Processed clips no longer start 5 ms late.** The limiter looks 5 ms ahead and did not compensate for it, so every output came out 5 ms behind its source, with the last 5 ms of the source missing. Now it does. Apart from that shift the output is unchanged, sample for sample, and it now ends with the source.
+
+**Documentation**
+- The manual has a Playback and Zoom section, describes the signal chain and the panel in the Interface section, and renames Aggressiveness and Ceiling in the Settings Reference. The theory page explains playback, how the two sides are matched and kept on one timeline, and the detail the waveform draws. The in-app Help and the README list the keys and gestures.
+
+**Developer**
+- Playback and zoom are ported from WaxOn/WaxOff 2.20 and 2.21. `PlaybackController` plays the selected clip through one `AVAudioEngine` with two player nodes, the source and the output, started at the same host time; switching sides ramps their volumes. `PlaybackStream` reads a file in half-second chunks. `PlaybackPair` says what each side plays and how loud it is heard, and `LoudnessMatch` turns that into gains. `WaveformDetail` is a min/max pyramid built in the waveform pass; `WaveformViewport` holds the visible window in seconds; `WaveformZoom.swift` holds the ruler, the overview, the scroll and magnify monitor and the View menu's `FocusedValue`.
+- `AudioStats.channelLUFS` carries each channel's integrated loudness for a stereo file. `JobResult.sourceChannel` and `FileItem.outputSourceChannel` record the channel a mono output was made from, and `FileItem.trashedURL` where Trash Originals put the source. `OriginalFileTrash.trash` now returns that location.
+- `PlaybackTests` and `WaveformZoomTests` cover the matching, the pairs, the controller, the stream, the pyramid, the viewport and the ruler.
+- `AlignedAudioFile` reads a file on FFmpeg's timeline. It wraps `AVAudioFile`, and `MPEGAudioTimeline` works out the offset from the first frame's Xing/Info and LAME tag, read where FFmpeg reads it, and from the priming Core Audio reports. `PlaybackStream`, `WaveformGenerator`, `WaveformSamples` and `AudioAnalyzer.info` read through it; `AudioAnalyzer.analyze` does not yet. The limiter runs with `latency=1`. `AlignedAudioFileTests` check nine formats against FFmpeg's own decode, and a click's timing through the processing chain, the player and the waveform.
 
 ## [1.34.6] — 2026-12-10
 

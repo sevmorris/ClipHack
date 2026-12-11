@@ -208,6 +208,28 @@ final class ContentViewModel {
         }
     }
 
+    // MARK: - Source and output
+
+    /// Shows, and plays, a processed row's source in place of its output.
+    func showSource(id: UUID) {
+        guard let index = files.firstIndex(where: { $0.id == id }),
+              files[index].outputURL != nil else { return }
+        files[index].showingSource = true
+    }
+
+    /// Shows, and plays, a processed row's output again.
+    func showOutput(id: UUID) {
+        guard let index = files.firstIndex(where: { $0.id == id }) else { return }
+        files[index].showingSource = false
+    }
+
+    /// Switches a processed row between its source and its output.
+    func toggleSource(id: UUID) {
+        guard let index = files.firstIndex(where: { $0.id == id }),
+              files[index].outputURL != nil else { return }
+        files[index].showingSource.toggle()
+    }
+
     /// The mode shared by every id in `ids`, or nil when they disagree or
     /// follow the panel. Drives the checkmark in the context menu.
     func commonChannelMode(for ids: Set<UUID>) -> ClipChannelMode? {
@@ -1103,6 +1125,8 @@ final class ContentViewModel {
                 for result in batch.successes {
                     if let index = files.firstIndex(where: { $0.id == result.id }) {
                         files[index].status = .processed(outputURL: result.output)
+                        files[index].outputSourceChannel = result.sourceChannel
+                        files[index].showingSource = false
                     }
                 }
 
@@ -1183,13 +1207,14 @@ final class ContentViewModel {
         }
     }
 
-    /// Moves each successfully processed source file to the Trash and marks its row.
+    /// Moves each successfully processed source file to the Trash and marks its row,
+    /// noting where the Trash put it so the source can still be played.
     ///
     /// Returns one line per source it declined to trash. Those are notices, not
     /// failures: the output is already written, so the run succeeded either way.
     func trashOriginals(
         for successes: [JobResult],
-        trash: (URL, URL) -> OriginalFileTrash.Refusal? = {
+        trash: (URL, URL) -> Result<URL?, OriginalFileTrash.Refusal> = {
             OriginalFileTrash.trash(original: $0, output: $1)
         }
     ) -> [String] {
@@ -1197,12 +1222,15 @@ final class ContentViewModel {
         for result in successes {
             guard let index = files.firstIndex(where: { $0.id == result.id }) else { continue }
             switch trash(result.input, result.output) {
-            case nil, .originalMissing:
+            case .success(let trashedURL):
+                files[index].originalTrashed = true
+                files[index].trashedURL = trashedURL
+            case .failure(.originalMissing):
                 // Missing counts as trashed — either way it is no longer there.
                 files[index].originalTrashed = true
-            case .outputIsOriginal, .outputNotUsable:
+            case .failure(.outputIsOriginal), .failure(.outputNotUsable):
                 refusals.append("\(result.input.lastPathComponent) — could not confirm the processed file on disk.")
-            case .trashFailed(let message):
+            case .failure(.trashFailed(let message)):
                 refusals.append("\(result.input.lastPathComponent) — \(message)")
             }
         }

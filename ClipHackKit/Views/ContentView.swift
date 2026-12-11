@@ -5,6 +5,11 @@ public struct ContentView: View {
     @State private var viewModel = ContentViewModel()
     @State private var fileListWidth: CGFloat = 250
     @State private var showSettings: Bool = true
+    /// Plays the clip the waveform shows, and switches between its source and
+    /// its output.
+    @State private var playback = PlaybackController()
+    /// The stretch of the selected clip the waveform shows.
+    @State private var viewport = WaveformViewport()
 
     public init() {}
 
@@ -23,10 +28,10 @@ public struct ContentView: View {
                 fileListSection
                     .frame(width: fileListWidth)
 
-                draggableDivider
+                PaneResizeHandle(width: $fileListWidth, range: 150...500)
 
                 waveformSection
-                    .frame(minWidth: 260)
+                    .frame(minWidth: 300)
 
                 if showSettings {
                     staticDivider
@@ -34,8 +39,28 @@ public struct ContentView: View {
                         .frame(width: 260)
                 }
             }
+            // The processing stages, drawn as the signal flows through them.
+            ClipHackControlBar(viewModel: viewModel)
         }
-        .frame(minWidth: 780, minHeight: 500)
+        // As wide as the signal chain, so no stage is ever cut off.
+        .frame(minWidth: 1000, minHeight: 640)
+        // Playback follows the detail pane: the clip shown, and its source or
+        // output.
+        .onChange(of: selectedFile.map(PlaybackPair.make), initial: true) { _, pair in
+            playback.load(pair)
+        }
+        // Another clip shows whole. A clip and its output share a timeline,
+        // so switching between them keeps the zoom.
+        .onChange(of: selectedFile?.id) { _, _ in
+            viewport.reset()
+        }
+        .playbackKeys(
+            playback,
+            toggleSource: selectedFile.flatMap { file in
+                file.outputURL == nil ? nil : { viewModel.toggleSource(id: file.id) }
+            }
+        )
+        .focusedSceneValue(\.waveformZoom, selectedFile == nil ? nil : viewport.menuAction(playback: playback))
         .dropDestination(for: URL.self) { urls, _ in
             var handled = false
             let localURLs = urls.filter { $0.isFileURL }
@@ -226,22 +251,6 @@ public struct ContentView: View {
             ?? "No session — downloads go to the default folder"
     }
 
-    private var draggableDivider: some View {
-        Rectangle()
-            .fill(Color.primary.opacity(0.15))
-            .frame(width: 4)
-            .contentShape(Rectangle())
-            .onHover { hovering in
-                if hovering { NSCursor.resizeLeftRight.push() } else { NSCursor.pop() }
-            }
-            .gesture(
-                DragGesture(minimumDistance: 1).onChanged { value in
-                    let newWidth = fileListWidth + value.translation.width
-                    fileListWidth = max(150, min(newWidth, 500))
-                }
-            )
-    }
-
     private var staticDivider: some View {
         Rectangle()
             .fill(Color.primary.opacity(0.15))
@@ -261,13 +270,29 @@ public struct ContentView: View {
     private var waveformSection: some View {
         if let file = selectedFile {
             VStack(alignment: .leading, spacing: 8) {
-                Text(file.url.lastPathComponent)
-                    .font(.headline)
-                    .lineLimit(1)
-                    .truncationMode(.middle)
-                    .help(file.url.path)
+                VStack(alignment: .leading, spacing: 3) {
+                    Text(file.url.lastPathComponent)
+                        .font(.headline)
+                        .lineLimit(1)
+                        .truncationMode(.middle)
+                        .help(file.url.path)
+                    FileFormatLine(file: file)
+                }
 
-                WaveformView(waveformData: file.outputWaveform ?? file.waveform)
+                PlaybackBar(
+                    file: file,
+                    playback: playback,
+                    showSource: { viewModel.showSource(id: file.id) },
+                    showOutput: { viewModel.showOutput(id: file.id) }
+                )
+
+                WaveformView(
+                    waveformData: file.displayedWaveform,
+                    failed: file.hasFailed,
+                    playback: playback,
+                    viewport: viewport,
+                    url: file.displayedAudioURL
+                )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.black.opacity(0.05))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
