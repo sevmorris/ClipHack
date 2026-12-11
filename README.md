@@ -260,7 +260,7 @@ This software is a personal tool. It is supplied "as-is". It is not a commercial
 
 ClipHack includes these programs. It does not change them.
 
-* **FFmpeg 9.0.3 (arm64):** ClipHack uses FFmpeg for all audio processing. This is an audio-only build. It does not use the `--enable-gpl`, `--enable-nonfree`, or `--enable-version3` options, and it includes no video or image libraries. The only external library is libmp3lame (LAME 4.0). The FFmpeg core is supplied under the GNU Lesser General Public License v2.1 or later. LAME is supplied under the LGPL v2.0 or later. The `arnndn` filter is supplied under the BSD 2-Clause License. No GPL components are included.
+* **FFmpeg 9.0.3 (arm64):** ClipHack uses FFmpeg for all audio processing. This is an audio-only build. It does not use the `--enable-gpl`, `--enable-nonfree`, or `--enable-version3` options, and it includes no video or image libraries. The only external library is libmp3lame (LAME 4.1). The FFmpeg core is supplied under the GNU Lesser General Public License v2.1 or later. LAME is supplied under the LGPL v2.0 or later. The `arnndn` filter is supplied under the BSD 2-Clause License. No GPL components are included.
   * FFmpeg source code: [ffmpeg-9.0.3.tar.xz](https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz) ([signature](https://ffmpeg.org/releases/ffmpeg-9.0.3.tar.xz.asc))
   * LAME source code: [lame-4.1.tar.gz](https://downloads.sourceforge.net/project/lame/lame/4.1/lame-4.1.tar.gz)
   * Build recipe: `scripts/build-ffmpeg.sh` in this repository. It rebuilds the shipped binaries byte for byte, so the checksums in `Vendor/ffmpeg-manifest.env` are independently verifiable. To see the build configuration of the included binary, run `ffmpeg -version`.
