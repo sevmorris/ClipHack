@@ -37,7 +37,7 @@ nonisolated final class PlaybackStream: @unchecked Sendable {
         case average
     }
 
-    private let file: AVAudioFile
+    private let file: AlignedAudioFile
     private let shape: Shape
     private let sampleRate: Double
     private let chunkFrames: AVAudioFrameCount
@@ -53,7 +53,7 @@ nonisolated final class PlaybackStream: @unchecked Sendable {
     private var finishedHandler: (@Sendable () -> Void)?
 
     init(item: PlaybackItem) throws {
-        file = try AVAudioFile(forReading: item.url)
+        file = try AlignedAudioFile(forReading: item.url)
         let processing = file.processingFormat
         sampleRate = processing.sampleRate
         let channels = Int(processing.channelCount)

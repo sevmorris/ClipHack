@@ -16,7 +16,7 @@ enum AudioAnalyzer {
     }
 
     private static func gatherInfo(url: URL) throws -> FileInfo {
-        let file = try AVAudioFile(forReading: url)
+        let file = try AlignedAudioFile(forReading: url)
         let fmt = file.fileFormat
         let sr = fmt.sampleRate
         let dur = sr > 0 ? Double(file.length) / sr : 0

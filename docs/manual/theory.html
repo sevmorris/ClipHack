@@ -444,6 +444,7 @@
     <section id="limiter">
       <h2>Brick-Wall Limiter</h2>
       <p>The limiter is the final stage and cannot be disabled. It prevents any sample from exceeding the configured ceiling, regardless of what the upstream stages produced.</p>
+      <p>It looks 5 ms ahead, so that its gain is already down when a peak arrives, and it compensates for that look-ahead: the output starts when the source does and ends with it. Earlier versions did not, and every processed clip came out 5 ms late, with the last 5 ms of the source missing.</p>
 
       <h3>True peak vs. sample peak</h3>
       <p>Digital audio is stored as discrete samples. When you convert samples back to a continuous signal (D/A conversion), the reconstructed waveform can exceed the highest sample value — this is called an inter-sample peak or true peak. A sample peak limiter will show 0 dBFS on a meter, but the analog signal may clip.</p>
@@ -477,6 +478,10 @@
 
       <h3>Two players, one clock</h3>
       <p>Playback runs one <code>AVAudioEngine</code> with two player nodes, one for the source and one for the output, started at the same host time. Both play all the time; switching ramps one's volume down and the other's up over 30 ms, so the two can never drift apart and a switch has no click. Each file is read from disk in half-second chunks, so a long clip never sits in memory whole. A mono file, or the one channel of a stereo source that a mono output was made from, plays in both speakers. ClipHack never trims, so the source and the output share a timeline and a switch lands on the same moment in each.</p>
+
+      <h3>One timeline</h3>
+      <p>The output is made by FFmpeg, and the waveform and playback read files through macOS. For almost every format the two agree on where the audio starts, but not for MPEG audio, whose decoders run late and whose encoders pad the start. An MP3 encoded by LAME (most of them) carries a tag saying how much its encoder padded. FFmpeg trims that padding and its decoder's delay, but macOS reads the tag only in an MPEG-1 stereo file. In a mono MP3, or one at 24 kHz or below, macOS trims only its decoder's 529 samples and plays 576 samples late: 12 ms at 48 kHz. An MP3 with no tag is the other way round: FFmpeg trims nothing, macOS still trims 529 samples, and macOS plays early. An MP2 differs by 241 samples the same way.</p>
+      <p>So ClipHack reads every file on FFmpeg's timeline. When it opens an MPEG audio file, it reads the first frame's tag as FFmpeg does, asks macOS what it trimmed, and moves its reading by the difference. Where macOS starts early, it adds silence in front. A tagged MP3 is also cut to the length the tag gives. The waveform, playback and the length on the format line all use this reading, so the source's waveform and audio line up with the output's to the sample. FLAC, ALAC, AAC and WAV need no correction. The stats, LUFS included, are still measured on macOS's reading; the difference is a few milliseconds of near-silence at the ends.</p>
 
       <h3>Matching loudness</h3>
       <p>With Match Loudness on, the louder side is turned down to the quieter side's integrated loudness, and nothing is ever turned up, so matching cannot clip. The two are compared as they reach the listener. A mono file in both speakers sounds 3 dB louder than its LUFS figure says, and so, given the averaging above, does a stereo one; the 3 dB cancels, and only the difference between the sides is used. When the output is one channel of the source, the source is matched by that channel's own measurement, not by the file's. A file with more than two channels, or one too quiet to measure, plays at its own level.</p>

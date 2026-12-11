@@ -198,7 +198,7 @@ nonisolated struct WaveformSamples: Sendable, Equatable {
     /// as it has.
     static func read(url: URL, start: Int, count: Int) throws -> WaveformSamples {
         try autoreleasepool {
-            let file = try AVAudioFile(forReading: url)
+            let file = try AlignedAudioFile(forReading: url)
             let format = file.processingFormat
             let channelCount = Int(format.channelCount)
             let first = max(0, min(start, Int(file.length)))

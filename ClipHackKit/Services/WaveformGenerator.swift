@@ -31,7 +31,7 @@ enum WaveformGenerator {
             throw ProcessingError.analysisError("File does not exist")
         }
 
-        let file = try AVAudioFile(forReading: url)
+        let file = try AlignedAudioFile(forReading: url)
         let format = file.processingFormat
         let totalFrames = Int(file.length)
 

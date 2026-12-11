@@ -218,7 +218,7 @@ actor AudioProcessor {
 
         try Task.checkCancellation()
 
-        let limiterAf = "alimiter=limit=\(limitAmp):attack=5:release=50:level=disabled"
+        let limiterAf = "alimiter=limit=\(limitAmp):attack=5:release=50:level=disabled:latency=1"
         let step2Af = loudnormFilter.map { "\($0),\(limiterAf)" } ?? limiterAf
 
         if fm.fileExists(atPath: tmpURL.path) {
