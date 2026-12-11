@@ -214,6 +214,14 @@ ok "Releasing from main"
 # commit by its SHA rather than HEAD, so a change after the last check cannot be
 # published either. A stop here is an ordinary `fail`, so the EXIT trap still
 # puts back any version or docs change not yet committed.
+#
+# Each commit also names its files (`git commit -m … -- <paths>`) and stages
+# nothing first. A bare `git commit` takes the whole index, so a change someone
+# else had staged in the meantime would have gone out inside a release commit
+# and on to main. Named paths leave it staged, and still theirs. A failed commit
+# then leaves the index untouched too, which the EXIT trap needs: its
+# `git checkout --` restores from the index, so after a `git add` and a failed
+# commit it put back the staged bump rather than the committed file.
 RELEASE_START=$(git rev-parse HEAD)
 RELEASE_HEAD=$RELEASE_START   # the last commit this script made, until then the start
 RELEASE_COMMITS=0             # how many commits this script has made
@@ -643,14 +651,13 @@ ok "DMG contains $DMG_VERSION, with its installer window layout"
 step "Committing version and build number bump"
 assert_head_unmoved "commit the version bump"
 if [[ -n "$(git status --short -- "$PROJECT/project.pbxproj")" ]]; then
-    git add "$PROJECT/project.pbxproj"
-    git commit -m "Bump version to $VERSION"
+    git commit -m "Bump version to $VERSION" -- "$PROJECT/project.pbxproj"
     record_release_commit
     ok "Committed version bump ($CURRENT → $VERSION, build $BUILD_NUM → $NEXT_BUILD)"
 else
     ok "project.pbxproj unchanged — nothing to commit"
 fi
-# Disarm after the `fi`, so a failing `git add`/`git commit` leaves the trap armed.
+# Disarm after the `fi`, so a failing `git commit` leaves the trap armed.
 BUMP_ACTIVE=0
 
 # ── Update README download link ──────────────────────────────────────────────
@@ -674,9 +681,8 @@ if grep -E "ClipHack-v[0-9]+\.[0-9]+\.[0-9]+\.dmg" "$PROJECT_DIR/README.md" "$MA
 fi
 
 assert_head_unmoved "commit the docs update"
-if [[ -n "$(git status --porcelain)" ]]; then
-    git add "$PROJECT_DIR/README.md" "$MANUAL_IDX"
-    git commit -m "docs: update download link to ${TAG}"
+if [[ -n "$(git status --porcelain -- "$PROJECT_DIR/README.md" "$MANUAL_IDX")" ]]; then
+    git commit -m "docs: update download link to ${TAG}" -- "$PROJECT_DIR/README.md" "$MANUAL_IDX"
     record_release_commit
     ok "README and manual point to ${TAG}"
 else
