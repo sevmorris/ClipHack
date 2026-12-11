@@ -88,15 +88,20 @@ enum AudioAnalyzer {
         var hpW1  = [Double](repeating: 0, count: channels)
         var hpW2  = [Double](repeating: 0, count: channels)
 
-        // LUFS: non-overlapping 400 ms blocks
+        // LUFS: BS.1770's gating blocks, 400 ms long and one every 100 ms
+        // (see `GatingBlocks`), from each channel's K-weighted energy summed
+        // over 100 ms steps. Each channel's own blocks, for its loudness
+        // alone, are kept only when there are two or more to tell apart.
+        var gating = GatingBlocks(channels: channels, keepsEachChannel: channels >= 2)
+        var stepChannelSumSq = [Double](repeating: 0, count: channels)
+        var stepFrames = 0
+        var stepsDone = 0
+        var nextStepEnd = GatingBlocks.stepEnd(0, sampleRate: sr)
+
+        // Noise floor: non-overlapping 400 ms blocks of the mono mix
         let blockFrames = max(1, Int(sr * 0.4))
-        var blockChannelSumSq = [Double](repeating: 0, count: channels)
         var blockCurrentFrames = 0
-        var blockMeanSqs = [Double]()
         var blockRmsValues = [Double]()
-        // Each channel's own share of every block, for its loudness alone.
-        // Kept only when there are two or more channels to tell apart.
-        var channelBlockMeanSqs = [[Double]](repeating: [], count: channels >= 2 ? channels : 0)
 
         file.framePosition = 0
         var sumSquares: Double = 0
@@ -135,7 +140,7 @@ enum AudioAnalyzer {
                     hpW1[ch] = kw.hp_b1 * y1 - kw.hp_a1 * y2 + hpW2[ch]
                     hpW2[ch] = kw.hp_b2 * y1 - kw.hp_a2 * y2
 
-                    blockChannelSumSq[ch] += y2 * y2
+                    stepChannelSumSq[ch] += y2 * y2
                     monoSample += Float(x)
                 }
 
@@ -144,19 +149,20 @@ enum AudioAnalyzer {
                 sumSquares += doubleMono * doubleMono
                 blockMonoSumSq += doubleMono * doubleMono
 
+                stepFrames += 1
+                if totalFrames + frame + 1 >= nextStepEnd {
+                    gating.addStep(stepChannelSumSq, frames: stepFrames)
+                    for ch in 0..<channels { stepChannelSumSq[ch] = 0 }
+                    stepFrames = 0
+                    stepsDone += 1
+                    nextStepEnd = GatingBlocks.stepEnd(stepsDone, sampleRate: sr)
+                }
+
                 blockCurrentFrames += 1
                 if blockCurrentFrames >= blockFrames {
-                    if !channelBlockMeanSqs.isEmpty {
-                        for ch in 0..<channels {
-                            channelBlockMeanSqs[ch].append(blockChannelSumSq[ch] / Double(blockCurrentFrames))
-                        }
-                    }
-                    blockMeanSqs.append(summedMeanSquare(blockChannelSumSq, frames: blockCurrentFrames))
-
                     let blockRms = sqrt(blockMonoSumSq / Double(blockCurrentFrames))
                     blockRmsValues.append(blockRms)
 
-                    blockChannelSumSq = [Double](repeating: 0, count: channels)
                     blockMonoSumSq = 0
                     blockCurrentFrames = 0
                 }
@@ -164,15 +170,9 @@ enum AudioAnalyzer {
             totalFrames += frames
         }
 
-        // Flush partial last block
+        // Flush the partial last noise-floor block. Loudness has no such
+        // flush: a step cut short by the end of the file is never a block's.
         if blockCurrentFrames > 0 {
-            if !channelBlockMeanSqs.isEmpty {
-                for ch in 0..<channels {
-                    channelBlockMeanSqs[ch].append(blockChannelSumSq[ch] / Double(blockCurrentFrames))
-                }
-            }
-            blockMeanSqs.append(summedMeanSquare(blockChannelSumSq, frames: blockCurrentFrames))
-
             let blockRms = sqrt(blockMonoSumSq / Double(blockCurrentFrames))
             blockRmsValues.append(blockRms)
         }
@@ -185,7 +185,7 @@ enum AudioAnalyzer {
         let rmsDb = 20 * log10(max(rms, 1e-12))
         let peakDb = 20 * log10(max(peak, 1e-12))
         let crestDb = peakDb - rmsDb
-        let lufs = computeGatedLUFS(blockMeanSqs: blockMeanSqs)
+        let lufs = computeGatedLUFS(blockMeanSqs: gating.energies)
 
         // Noise floor: 10th percentile of per-block RMS (quietest blocks ≈ room tone / noise)
         let noiseFloor: Double?
@@ -203,9 +203,9 @@ enum AudioAnalyzer {
             crest: crestDb,
             lufs: lufs,
             noiseFloor: noiseFloor,
-            channelLUFS: channelBlockMeanSqs.isEmpty
+            channelLUFS: gating.channelEnergies.isEmpty
                 ? nil
-                : channelBlockMeanSqs.map { computeGatedLUFS(blockMeanSqs: $0) }
+                : gating.channelEnergies.map { computeGatedLUFS(blockMeanSqs: $0) }
         )
     }
 
@@ -238,6 +238,61 @@ enum AudioAnalyzer {
 
         let gatedMean = relativeGated.reduce(0, +) / Double(relativeGated.count)
         return -0.691 + 10 * log10(max(gatedMean, 1e-10))
+    }
+}
+
+/// ITU-R BS.1770's gating blocks for integrated loudness: 400 ms long, one
+/// starting every 100 ms, so each overlaps the one before by three quarters.
+/// The analyzer hands in each channel's K-weighted sum of squares over every
+/// 100 ms step, and from the fourth step on each step completes a block: the
+/// mean square over the last four. Only whole blocks count, as in BS.1770 and
+/// FFmpeg's `ebur128`, so material shorter than 400 ms has none, and the
+/// stretch after the last whole step adds nothing.
+nonisolated struct GatingBlocks {
+    static let stepsPerBlock = 4
+
+    /// The frame count at the end of step `index` (from 0): every tenth of a
+    /// second, rounded, so steps at a rate that does not divide by ten, such
+    /// as 11025 Hz, still average 100 ms.
+    static func stepEnd(_ index: Int, sampleRate: Double) -> Int {
+        max(index + 1, Int((Double(index + 1) * sampleRate / 10).rounded()))
+    }
+
+    /// Each block's energy, the channels' mean squares summed
+    /// (`AudioAnalyzer.summedMeanSquare`), in order.
+    private(set) var energies: [Double] = []
+    /// Each channel's own block energies; empty unless kept.
+    private(set) var channelEnergies: [[Double]]
+
+    private let channels: Int
+    private var recentSums: [[Double]]
+    private var recentFrames: [Int]
+    private var stepCount = 0
+
+    init(channels: Int, keepsEachChannel: Bool) {
+        self.channels = channels
+        channelEnergies = [[Double]](repeating: [], count: keepsEachChannel ? channels : 0)
+        recentSums = [[Double]](repeating: [Double](repeating: 0, count: channels), count: Self.stepsPerBlock)
+        recentFrames = [Int](repeating: 0, count: Self.stepsPerBlock)
+    }
+
+    /// Adds one step: each channel's sum of squares over its `frames`.
+    mutating func addStep(_ channelSumSquares: [Double], frames: Int) {
+        let slot = stepCount % Self.stepsPerBlock
+        recentSums[slot] = channelSumSquares
+        recentFrames[slot] = frames
+        stepCount += 1
+        guard stepCount >= Self.stepsPerBlock else { return }
+
+        let blockFrames = recentFrames.reduce(0, +)
+        var blockSums = [Double](repeating: 0, count: channels)
+        for step in recentSums {
+            for ch in 0..<channels { blockSums[ch] += step[ch] }
+        }
+        energies.append(AudioAnalyzer.summedMeanSquare(blockSums, frames: blockFrames))
+        for ch in channelEnergies.indices {
+            channelEnergies[ch].append(blockFrames > 0 ? blockSums[ch] / Double(blockFrames) : 0)
+        }
     }
 }
 
