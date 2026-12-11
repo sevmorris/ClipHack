@@ -29,17 +29,18 @@ final class PlaybackTests: XCTestCase {
 
     // MARK: - Loudness match
 
-    /// ClipHack's analyzer averages its channels' energy, so a stereo file
-    /// reads as one of its channels would; mono and stereo alike play 3 dB
-    /// above the figure from two speakers.
-    func testHeardLoudnessIsThreeDecibelsAboveTheFigure() throws {
+    /// ClipHack's analyzer sums its channels' energy, as BS.1770 does, so a
+    /// stereo file plays at its figure from two speakers, and a mono file,
+    /// played from both, 3 dB above its figure.
+    func testMonoIsHeardThreeDecibelsAboveItsFigure() throws {
         XCTAssertEqual(try XCTUnwrap(LoudnessMatch.heard(lufs: -20, channels: 1)), -20 + 10 * log10(2.0), accuracy: 1e-9)
-        XCTAssertEqual(try XCTUnwrap(LoudnessMatch.heard(lufs: -20, channels: 2)), -20 + 10 * log10(2.0), accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(LoudnessMatch.heard(lufs: -20, channels: 2)), -20, accuracy: 1e-9)
     }
 
-    /// The scale the match assumes is the analyzer's: identical channels make
-    /// a stereo file read the same as a mono file of one of them.
-    func testTheAnalyzerReadsIdenticalStereoAsItsMono() async throws {
+    /// The scale the match assumes is the analyzer's: a stereo file of two
+    /// identical channels reads 3 dB above a mono file of one of them, which is
+    /// how that mono file sounds from both speakers. Heard, the two are alike.
+    func testIdenticalStereoAndItsMonoAreHeardAlike() async throws {
         let stereo = workDir.appendingPathComponent("dual.wav")
         try writeWAV(at: stereo, seconds: 2, channels: [(440, 0.3), (440, 0.3)])
         let mono = workDir.appendingPathComponent("mono.wav")
@@ -47,7 +48,9 @@ final class PlaybackTests: XCTestCase {
 
         let stereoLUFS = try await AudioAnalyzer.analyze(url: stereo).lufs
         let monoLUFS = try await AudioAnalyzer.analyze(url: mono).lufs
-        XCTAssertEqual(stereoLUFS, monoLUFS, accuracy: 0.01)
+        XCTAssertEqual(stereoLUFS, monoLUFS + 10 * log10(2.0), accuracy: 0.01)
+        XCTAssertEqual(try XCTUnwrap(LoudnessMatch.heard(lufs: stereoLUFS, channels: 2)),
+                       try XCTUnwrap(LoudnessMatch.heard(lufs: monoLUFS, channels: 1)), accuracy: 0.01)
     }
 
     /// Nothing to match: no measurement, silence, or a channel layout playback
@@ -98,7 +101,7 @@ final class PlaybackTests: XCTestCase {
         let pair = PlaybackPair.make(for: file)
         XCTAssertNil(pair.output)
         XCTAssertNil(pair.source.channel)
-        XCTAssertEqual(try XCTUnwrap(pair.source.loudness), -23 + LoudnessMatch.dualMonoOffset, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(pair.source.loudness), -23, accuracy: 1e-9, "a stereo file plays at its figure")
         XCTAssertEqual(pair.source.duration, 30)
         XCTAssertEqual(pair.audible, .source)
     }
@@ -123,7 +126,7 @@ final class PlaybackTests: XCTestCase {
     func testPairForAStereoOutputPlaysEverySourceChannel() throws {
         let pair = PlaybackPair.make(for: processedFile(sourceChannel: nil))
         XCTAssertNil(pair.source.channel)
-        XCTAssertEqual(try XCTUnwrap(pair.source.loudness), -21 + LoudnessMatch.dualMonoOffset, accuracy: 1e-9)
+        XCTAssertEqual(try XCTUnwrap(pair.source.loudness), -21, accuracy: 1e-9, "a stereo file plays at its figure")
     }
 
     /// Trash Originals, on by default, moves the source after processing; it

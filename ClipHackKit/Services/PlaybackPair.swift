@@ -90,15 +90,16 @@ nonisolated enum LoudnessMatch {
     /// sentinel for a file too short to gate), or more than two channels,
     /// which playback folds down without a measurement to match.
     ///
-    /// ClipHack's analyzer averages its channels' energy where BS.1770 sums
-    /// them, so its figure for a stereo file is what one of its channels would
-    /// read alone. Playback plays a mono file, and a lone channel, in both
-    /// speakers, so mono and stereo alike sound 3 dB above the figure. Only the
-    /// difference between the two sides is ever used.
+    /// ClipHack's analyzer sums its channels' energy, as BS.1770 does, so a
+    /// stereo file's figure is how loud it is from two speakers. Playback plays
+    /// a mono file, and a lone channel, in both speakers, where it sounds 3 dB
+    /// above its figure. Only the difference between the two sides is ever
+    /// used.
     static func heard(lufs: Double?, channels: Int?) -> Double? {
         guard let lufs, let channels, lufs > -70 else { return nil }
         switch channels {
-        case 1, 2: return lufs + dualMonoOffset
+        case 1: return lufs + dualMonoOffset
+        case 2: return lufs
         default: return nil
         }
     }

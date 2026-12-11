@@ -24,10 +24,11 @@ The waveform plays, and after processing it switches between the source and the 
 - **The window is at least 1000 × 640 points**, up from 780 × 500, to fit the signal chain.
 
 **Fixed**
+- **Stereo loudness reads right.** The LUFS figure for a stereo file now follows ITU-R BS.1770, which sums the channels' energy where ClipHack averaged it, so stereo files read about 3 dB higher than before and agree with FFmpeg's `ebur128` filter and other BS.1770 meters. A stereo speech clip that read −17.8 LUFS now reads −14.8, as `ebur128` has it. Mono files read as before. Processing is unchanged: loudness normalization takes FFmpeg's own measurement, not this figure.
 - **Processed clips no longer start 5 ms late.** The limiter looks 5 ms ahead and did not compensate for it, so every output came out 5 ms behind its source, with the last 5 ms of the source missing. Now it does. Apart from that shift the output is unchanged, sample for sample, and it now ends with the source.
 
 **Documentation**
-- The manual has a Playback and Zoom section, describes the signal chain and the panel in the Interface section, and renames Aggressiveness and Ceiling in the Settings Reference. The theory page explains playback, how the two sides are matched, how ClipHack's LUFS figure treats a stereo file, and the detail the waveform draws. The in-app Help and the README list the keys and gestures.
+- The manual has a Playback and Zoom section, describes the signal chain and the panel in the Interface section, and renames Aggressiveness and Ceiling in the Settings Reference. The theory page explains playback, how the two sides are matched and kept on one timeline, and the detail the waveform draws. The in-app Help and the README list the keys and gestures.
 
 **Developer**
 - Playback and zoom are ported from WaxOn/WaxOff 2.20 and 2.21. `PlaybackController` plays the selected clip through one `AVAudioEngine` with two player nodes, the source and the output, started at the same host time; switching sides ramps their volumes. `PlaybackStream` reads a file in half-second chunks. `PlaybackPair` says what each side plays and how loud it is heard, and `LoudnessMatch` turns that into gains. `WaveformDetail` is a min/max pyramid built in the waveform pass; `WaveformViewport` holds the visible window in seconds; `WaveformZoom.swift` holds the ruler, the overview, the scroll and magnify monitor and the View menu's `FocusedValue`.

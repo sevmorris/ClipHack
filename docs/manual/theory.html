@@ -464,11 +464,16 @@
       <p>Integrated loudness is measured using the BS.1770 algorithm: the signal is K-weighted (a frequency weighting that models human loudness perception), then measured in non-overlapping 400 ms blocks. Blocks below −70 LUFS are excluded as silence. Blocks below the relative threshold (−10 LU below the mean of the ungated measurement) are also excluded — this prevents quiet passages from pulling the integrated loudness down.</p>
       <p>The result is a single number in LUFS representing the perceived loudness of the perceptible content in the file.</p>
 
+      <h3>Channels</h3>
+      <p>Each block's loudness is the sum of its channels' K-weighted energy, as BS.1770 specifies, so a stereo file reads what FFmpeg's <code>ebur128</code> filter and other BS.1770 meters show. Two identical channels read 3.01 dB above either one alone, because the second channel adds as much energy as the first. A mono file is one channel, so it reads 3 dB below the same audio copied onto both channels of a stereo file, which is also what those meters show. ClipHack 1.34.6 and earlier averaged the channels instead of summing them, so a stereo file read about 3 dB low; mono readings were already right.</p>
+      <p>Every channel counts equally. BS.1770 weights a surround file's rear channels at about +1.5 dB and leaves out the LFE, which ClipHack does not tell apart, so a file of more than two channels can read slightly off.</p>
+      <p>Each channel of a stereo file is also measured on its own, as a mono file of that channel would be, so that playback can match an output made from one channel against that channel of the source.</p>
+      <p>ClipHack's figure can still differ from those meters by a tenth or two of a LU on short or broken-up material. Its 400 ms blocks do not overlap, where BS.1770 steps them every 100 ms, and a clip's last, shorter block is counted too. On steady material it reads within a few hundredths.</p>
+      <p>Loudness normalization doesn't use this figure: FFmpeg's <code>loudnorm</code> takes its own measurement in its first pass.</p>
+
       <h3>Noise floor warning</h3>
       <p>When the noise floor is high relative to the speech content, the gating algorithm may include noise frames in the loudness measurement, making the result artificially high. ClipHack detects this condition and shows a warning badge on the file. The measurement is still displayed — it's just flagged as potentially unreliable.</p>
 
-      <h3>Channels</h3>
-      <p>For a stereo file, ClipHack averages the two channels' energy in each block where BS.1770 sums them. Its figure for a stereo file is therefore what one of its channels would read alone, about 3 dB below what a BS.1770 meter shows for the same file. A mono file reads the same on both. Each channel of a stereo file is also measured on its own, for matching playback to an output made from one of them.</p>
     </section>
 
     <!-- PLAYBACK -->
@@ -484,7 +489,7 @@
       <p>So ClipHack reads every file on FFmpeg's timeline. When it opens an MPEG audio file, it reads the first frame's tag as FFmpeg does, asks macOS what it trimmed, and moves its reading by the difference. Where macOS starts early, it adds silence in front. A tagged MP3 is also cut to the length the tag gives. The waveform, playback and the length on the format line all use this reading, so the source's waveform and audio line up with the output's to the sample. FLAC, ALAC, AAC and WAV need no correction. The stats, LUFS included, are still measured on macOS's reading; the difference is a few milliseconds of near-silence at the ends.</p>
 
       <h3>Matching loudness</h3>
-      <p>With Match Loudness on, the louder side is turned down to the quieter side's integrated loudness, and nothing is ever turned up, so matching cannot clip. The two are compared as they reach the listener. A mono file in both speakers sounds 3 dB louder than its LUFS figure says, and so, given the averaging above, does a stereo one; the 3 dB cancels, and only the difference between the sides is used. When the output is one channel of the source, the source is matched by that channel's own measurement, not by the file's. A file with more than two channels, or one too quiet to measure, plays at its own level.</p>
+      <p>With Match Loudness on, the louder side is turned down to the quieter side's integrated loudness, and nothing is ever turned up, so matching cannot clip. The two are compared as they reach the listener. A stereo file sounds as loud as its LUFS figure says. A mono file plays in both speakers, which adds the second speaker's energy, so it sounds 3 dB louder than its figure, and the match counts it that way. When the output is one channel of the source, the source is matched by that channel's own measurement, not by the file's. A file with more than two channels, or one too quiet to measure, plays at its own level.</p>
 
       <h3>The waveform's detail</h3>
       <p>Analysis keeps a min/max pyramid of each file: every channel's lowest and highest sample of each 512 frames, with coarser levels above it, each half the one below. A zoomed waveform reads the coarsest level that still gives a bin per point. Closer than one bin, it reads the samples in view straight from the file, and at the closest zoom, 10 ms across the waveform, it draws a line through the samples themselves. Drawing the lowest and the highest sample rather than a mirrored peak keeps the sign of the audio, so a clipped stretch shows on the rail it hit.</p>
