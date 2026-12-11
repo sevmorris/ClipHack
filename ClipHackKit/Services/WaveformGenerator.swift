@@ -6,6 +6,10 @@ struct WaveformData: Sendable, Equatable {
     let peaks: [Float]           // Mixed-down peak values per bucket
     let channelPeaks: [[Float]]  // Per-channel peak values; index 0 = L, 1 = R
     let channelCount: Int        // Number of channels in source audio
+    /// The finer, signed peaks the waveform zooms into, from the same pass.
+    /// nil where nothing measured them (previews and tests), which leaves the
+    /// waveform unzoomable.
+    var detail: WaveformDetail? = nil
 }
 
 enum WaveformGenerator {
@@ -47,6 +51,12 @@ enum WaveformGenerator {
             throw ProcessingError.analysisError("Could not create audio buffer")
         }
 
+        var detail = WaveformDetailBuilder(
+            totalFrames: totalFrames,
+            channels: channels,
+            sampleRate: format.sampleRate
+        )
+
         file.framePosition = 0
         var globalFrame = 0
 
@@ -63,6 +73,7 @@ enum WaveformGenerator {
             guard let channelData = buffer.floatChannelData else {
                 throw ProcessingError.analysisError("Could not access channel data")
             }
+            try detail.consume(buffer)
 
             // Walk the chunk one bucket-sized run at a time and take each run's
             // peak with vDSP_maxmgv (max |x|, NEON-vectorized) instead of a
@@ -93,6 +104,11 @@ enum WaveformGenerator {
             }
         }
 
-        return WaveformData(peaks: bucketPeaks, channelPeaks: channelBucketPeaks, channelCount: channels)
+        return WaveformData(
+            peaks: bucketPeaks,
+            channelPeaks: channelBucketPeaks,
+            channelCount: channels,
+            detail: detail.finish()
+        )
     }
 }

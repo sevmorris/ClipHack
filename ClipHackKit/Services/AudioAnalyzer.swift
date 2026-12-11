@@ -94,6 +94,9 @@ enum AudioAnalyzer {
         var blockCurrentFrames = 0
         var blockMeanSqs = [Double]()
         var blockRmsValues = [Double]()
+        // Each channel's own share of every block, for its loudness alone.
+        // Kept only when there are two or more channels to tell apart.
+        var channelBlockMeanSqs = [[Double]](repeating: [], count: channels >= 2 ? channels : 0)
 
         file.framePosition = 0
         var sumSquares: Double = 0
@@ -144,7 +147,11 @@ enum AudioAnalyzer {
                 blockCurrentFrames += 1
                 if blockCurrentFrames >= blockFrames {
                     var avgSq = 0.0
-                    for ch in 0..<channels { avgSq += blockChannelSumSq[ch] / Double(blockCurrentFrames) }
+                    for ch in 0..<channels {
+                        let channelMeanSq = blockChannelSumSq[ch] / Double(blockCurrentFrames)
+                        avgSq += channelMeanSq
+                        if !channelBlockMeanSqs.isEmpty { channelBlockMeanSqs[ch].append(channelMeanSq) }
+                    }
                     avgSq /= Double(channels)
                     blockMeanSqs.append(avgSq)
 
@@ -162,7 +169,11 @@ enum AudioAnalyzer {
         // Flush partial last block
         if blockCurrentFrames > 0 {
             var avgSq = 0.0
-            for ch in 0..<channels { avgSq += blockChannelSumSq[ch] / Double(blockCurrentFrames) }
+            for ch in 0..<channels {
+                let channelMeanSq = blockChannelSumSq[ch] / Double(blockCurrentFrames)
+                avgSq += channelMeanSq
+                if !channelBlockMeanSqs.isEmpty { channelBlockMeanSqs[ch].append(channelMeanSq) }
+            }
             avgSq /= Double(channels)
             blockMeanSqs.append(avgSq)
 
@@ -190,7 +201,16 @@ enum AudioAnalyzer {
             noiseFloor = nil
         }
 
-        return AudioStats(rms: rmsDb, peak: peakDb, crest: crestDb, lufs: lufs, noiseFloor: noiseFloor)
+        return AudioStats(
+            rms: rmsDb,
+            peak: peakDb,
+            crest: crestDb,
+            lufs: lufs,
+            noiseFloor: noiseFloor,
+            channelLUFS: channelBlockMeanSqs.isEmpty
+                ? nil
+                : channelBlockMeanSqs.map { computeGatedLUFS(blockMeanSqs: $0) }
+        )
     }
 
     /// Applies ITU-R BS.1770 absolute + relative gating to block mean-squares.

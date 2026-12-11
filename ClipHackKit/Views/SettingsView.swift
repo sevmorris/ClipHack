@@ -7,96 +7,56 @@ struct SettingsView: View {
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
-                row(nil) {
-                    Picker("", selection: $viewModel.settings.sampleRate) {
+                Text("OUTPUT")
+                    .font(AppFont.sectionLabel)
+                    .foregroundStyle(Color.brandAccent.opacity(0.8))
+                    .kerning(0.4)
+                    .padding(.top, 6)
+                    .padding(.horizontal, 2)
+
+                // The processing stages are in the signal chain along the
+                // bottom of the window; what is left here is where the audio
+                // ends up: its format, its channels and its folder. Each picker
+                // sits on the panel's leading edge, with the headings: a
+                // segmented control keeps its own width on macOS, and a wider
+                // frame only centres it.
+                row("Sample Rate") {
+                    Picker("Sample Rate", selection: $viewModel.settings.sampleRate) {
                         Text("44.1 kHz").tag(ClipHackSettings.SampleRate.s44100)
                         Text("48 kHz").tag(ClipHackSettings.SampleRate.s48000)
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                row(nil) {
-                    Picker("", selection: $viewModel.settings.stereoOutput) {
+                row("Channels", caption: "A clip's own Output Channels, from the file list's context menu, wins over this one.") {
+                    Picker("Channels", selection: $viewModel.settings.stereoOutput) {
                         Text("Mono").tag(false)
                         Text("Stereo").tag(true)
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
-                row(nil) {
-                    Picker("", selection: $viewModel.settings.channel) {
+                row("Mono Channel") {
+                    Picker("Mono Channel", selection: $viewModel.settings.channel) {
                         Text("Left").tag(ClipHackSettings.MonoChannel.left)
                         Text("Right").tag(ClipHackSettings.MonoChannel.right)
                     }
                     .pickerStyle(.segmented)
+                    .labelsHidden()
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                // Only the control dims: the heading stays readable.
                 .disabled(viewModel.settings.stereoOutput)
                 .opacity(viewModel.settings.stereoOutput ? 0.4 : 1)
                 .help(viewModel.settings.stereoOutput ? "Only applies in Mono output mode" : "")
 
                 Divider().padding(.vertical, 6)
 
-                row("Ceiling", caption: "Sample-peak ceiling for the brick-wall limiter") {
-                    HStack(spacing: 6) {
-                        Slider(value: $viewModel.settings.limitDb, in: -6 ... -1, step: 1)
-                        Text(String(format: "%.0f dB", viewModel.settings.limitDb))
-                            .font(.system(size: 11).monospaced())
-                            .frame(width: 42, alignment: .trailing)
-                    }
-                }
-                .help("Brick-wall limiter ceiling, applied to sample peaks. Sets the maximum output level.")
-
-                row("High Pass", caption: "DC Block removes offset only · 40 Hz subsonic rumble · 80 Hz voice standard.") {
-                    Picker("", selection: $viewModel.settings.hpfCutoff) {
-                        Text("DC Block").tag(ClipHackSettings.HPFCutoff.dcBlock)
-                        Text("40 Hz").tag(ClipHackSettings.HPFCutoff.lowCut)
-                        Text("80 Hz").tag(ClipHackSettings.HPFCutoff.standard)
-                    }
-                    .pickerStyle(.segmented)
-                }
-
-                Divider().padding(.vertical, 6)
-
-                row("Dynamic Leveling", caption: "Bidirectional dynaudnorm. Lifts quiet voices and tames loud ones.") {
-                    Toggle("", isOn: $viewModel.settings.dynamicLevelingEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                }
-
-                row("Aggressiveness", caption: "Max gain: Gentle +6 dB · Aggressive +15 dB. Audition output before editing.") {
-                    HStack(spacing: 6) {
-                        Slider(value: $viewModel.settings.dynamicLevelingAmount, in: 0.0 ... 1.0)
-                        Text(aggressivenessLabel(viewModel.settings.dynamicLevelingAmount))
-                            .font(.system(size: 11).monospaced())
-                            .frame(width: 68, alignment: .trailing)
-                    }
-                }
-                .disabled(!viewModel.settings.dynamicLevelingEnabled)
-                .opacity(!viewModel.settings.dynamicLevelingEnabled ? 0.4 : 1)
-                .help(!viewModel.settings.dynamicLevelingEnabled ? "Enable Dynamic Leveling to adjust" : "")
-
-                Divider().padding(.vertical, 6)
-
-                row("Loudness Norm", caption: "Two-pass EBU R128 normalization to a target loudness") {
-                    Toggle("", isOn: $viewModel.settings.loudnormEnabled)
-                        .toggleStyle(.switch)
-                        .labelsHidden()
-                }
-
-                row("Target") {
-                    HStack(spacing: 6) {
-                        Slider(value: $viewModel.settings.loudnormTarget, in: -35 ... -14, step: 1)
-                        Text(String(format: "%.0f LUFS", viewModel.settings.loudnormTarget))
-                            .font(.system(size: 11).monospaced())
-                            .frame(width: 56, alignment: .trailing)
-                    }
-                }
-                .disabled(!viewModel.settings.loudnormEnabled)
-                .opacity(!viewModel.settings.loudnormEnabled ? 0.4 : 1)
-
-                Divider().padding(.vertical, 6)
-
-                row("Trash Originals", caption: "Move each source file to the Trash once its output is written.") {
+                row("Trash Originals", caption: "Move each source file to the Trash once its output is written. SOURCE still plays it from there.") {
                     Toggle("", isOn: $viewModel.trashOriginalsEnabled)
                         .toggleStyle(.switch)
                         .labelsHidden()
@@ -106,21 +66,21 @@ struct SettingsView: View {
 
                 VStack(alignment: .leading, spacing: 5) {
                     Text("OUTPUT DIR")
-                        .font(.system(size: 9, weight: .semibold))
+                        .font(AppFont.sectionLabel)
                         .foregroundStyle(.tertiary)
                         .kerning(0.4)
                     // Where output goes, which in a temporary session is its
                     // own folder, not the saved one.
                     if let path = viewModel.processingSettings.outputDirectoryPath {
                         Text(ContentViewModel.folderDisplayName(path))
-                            .font(.system(size: 11))
+                            .font(AppFont.help)
                             .lineLimit(2)
                             .truncationMode(.middle)
                             .foregroundStyle(.secondary)
                             .help(path)
                     } else {
                         Text("Same as source")
-                            .font(.system(size: 11))
+                            .font(AppFont.help)
                             .foregroundStyle(.secondary)
                     }
                     HStack(spacing: 6) {
@@ -170,16 +130,6 @@ struct SettingsView: View {
         .background(.thinMaterial)
     }
 
-    private func aggressivenessLabel(_ amount: Double) -> String {
-        switch amount {
-        case ..<0.25: return "Gentle"
-        case ..<0.5:  return "Low"
-        case ..<0.75: return "Medium"
-        case ..<0.9:  return "High"
-        default:      return "Aggressive"
-        }
-    }
-
     @ViewBuilder
     private func row<Content: View>(
         _ label: String?,
@@ -189,15 +139,16 @@ struct SettingsView: View {
         VStack(alignment: .leading, spacing: 5) {
             if let label {
                 Text(label.uppercased())
-                    .font(.system(size: 9, weight: .semibold))
+                    .font(AppFont.sectionLabel)
                     .foregroundStyle(.tertiary)
                     .kerning(0.4)
             }
             content()
             if let caption {
                 Text(caption)
-                    .font(.caption2)
+                    .font(AppFont.help)
                     .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
         }
         .padding(.vertical, 6)

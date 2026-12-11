@@ -4,6 +4,9 @@ struct JobResult: Sendable {
     let id: UUID
     let input: URL
     let output: URL
+    /// The channel of the input the output was made from, when it was made
+    /// from one channel alone; nil when it kept every channel.
+    var sourceChannel: Int? = nil
 }
 
 struct ClipHackJobFailure: Sendable {

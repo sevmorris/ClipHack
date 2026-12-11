@@ -8,7 +8,7 @@ import Foundation
 /// `nonisolated`: file handling only, and callers inject `trash` as a closure.
 nonisolated enum OriginalFileTrash {
 
-    enum Refusal: Equatable, Sendable {
+    enum Refusal: Error, Equatable, Sendable {
         /// The source is already gone — nothing to do, and not an error.
         case originalMissing
         /// The processed result isn't on disk (or is empty), so the source is
@@ -23,8 +23,10 @@ nonisolated enum OriginalFileTrash {
 
     /// Trashes `original`, but only once `output` is proven to exist and be non-empty.
     ///
-    /// Every refusal leaves the source untouched; callers report them rather than
-    /// treating them as processing failures, since the audio itself came out fine.
+    /// Succeeds with where the Trash put the source, when the volume says, so
+    /// the source can still be played beside its output. Every refusal leaves
+    /// the source untouched; callers report them rather than treating them as
+    /// processing failures, since the audio itself came out fine.
     static func trash(
         original: URL,
         output: URL,
@@ -32,25 +34,26 @@ nonisolated enum OriginalFileTrash {
         fileSize: (URL) -> Int = { url in
             (try? FileManager.default.attributesOfItem(atPath: url.path)[.size] as? NSNumber)??.intValue ?? 0
         },
-        trashItem: (URL) throws -> Void = {
-            try FileManager.default.trashItem(at: $0, resultingItemURL: nil)
+        trashItem: (URL) throws -> URL? = { url in
+            var resulting: NSURL?
+            try FileManager.default.trashItem(at: url, resultingItemURL: &resulting)
+            return resulting as URL?
         }
-    ) -> Refusal? {
-        guard fileExists(original) else { return .originalMissing }
+    ) -> Result<URL?, Refusal> {
+        guard fileExists(original) else { return .failure(.originalMissing) }
 
         // Symlinks and /tmp-style aliases mean two different-looking URLs can name
         // one file; compare resolved paths before destroying anything.
         let originalPath = original.resolvingSymlinksInPath().standardizedFileURL.path
         let outputPath = output.resolvingSymlinksInPath().standardizedFileURL.path
-        guard originalPath != outputPath else { return .outputIsOriginal }
+        guard originalPath != outputPath else { return .failure(.outputIsOriginal) }
 
-        guard fileExists(output), fileSize(output) > 0 else { return .outputNotUsable }
+        guard fileExists(output), fileSize(output) > 0 else { return .failure(.outputNotUsable) }
 
         do {
-            try trashItem(original)
-            return nil
+            return .success(try trashItem(original))
         } catch {
-            return .trashFailed(error.localizedDescription)
+            return .failure(.trashFailed(error.localizedDescription))
         }
     }
 }

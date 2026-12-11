@@ -56,6 +56,11 @@ final class AudioProcessorIntegrationTests: XCTestCase {
                        "the clip that overrode to stereo stays stereo")
         XCTAssertEqual(try channelCount(ffprobe: tools.ffprobe, url: monoOut), 1,
                        "the clip with no override follows the panel")
+        // What playback plays the source as, beside each output.
+        XCTAssertNil(batch.successes.first { $0.id == stereoID }?.sourceChannel,
+                     "a stereo output was made from every channel")
+        XCTAssertEqual(batch.successes.first { $0.id == monoID }?.sourceChannel, 0,
+                       "a mono output from the left channel says so")
     }
 
     /// Reads a file's channel count, so the assertions above are about the

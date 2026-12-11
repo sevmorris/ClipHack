@@ -360,6 +360,7 @@
     <a href="#getting-started" class="section-head">Using the App</a>
     <a href="#getting-started">Getting Started</a>
     <a href="#interface">Interface</a>
+    <a href="#playback">Playback and Zoom</a>
     <a href="#downloads">Downloading Clips</a>
     <a href="#sessions">Sessions</a>
     <a href="#notes">Clip Notes</a>
@@ -404,7 +405,7 @@
     <section id="getting-started">
       <h2>Getting Started</h2>
       <ol>
-        <li>Configure your settings in the right panel — sample rate, ceiling, and any optional processing stages.</li>
+        <li>Set the processing in the <a href="#signal-chain">signal chain</a> along the bottom of the window, and the sample rate and channels in the panel on the right.</li>
         <li>Drag and drop audio or video files onto the window, or drag them into the file list on the left. To pull a clip off the web instead, use <a href="#downloads">Add from URL</a>.</li>
         <li>Click <strong>Process</strong>.</li>
         <li>Output files are saved in the newest episode's <code>clips</code> folder (see <a href="#sessions">Sessions</a>), or alongside the originals when no show folder is set. See <a href="#output-directory">Output Directory</a>.</li>
@@ -426,11 +427,16 @@
       <p>A clip with a cut shows it under its file name — see <a href="#cut-in-name">The cut in the file name</a>. A clip that overrides the settings panel's channel handling carries a badge beside its name — see <a href="#channels">Per-Clip Output Channels</a>.</p>
 
       <h3>Waveform (center)</h3>
-      <p>Shows the selected file's waveform. Stereo files display both channels stacked with L on top. The amplitude axis is calibrated in dBFS. After processing, the waveform switches to show the output file.</p>
-      <p>Below the waveform, format and loudness stats are shown for the selected file. An <strong>OUTPUT</strong> badge appears when the stats reflect the processed output rather than the source.</p>
+      <p>Shows the selected file's waveform. Stereo files display both channels stacked with L on top. The amplitude axis is calibrated in dBFS, and the waveform keeps the sign of the audio: it draws each moment's lowest and highest sample, so a clipped stretch shows on the rail it hit. After processing, the waveform switches to show the output file.</p>
+      <p>Above the waveform, the file's name and a format line (<code>WAV · 44.1 kHz · Mono · 24-bit · 0:57 · 1.1 Mbps</code>), then the playback row: the play button, the time, and after processing the <strong>SOURCE</strong> and <strong>OUTPUT</strong> tags and Match Loudness. See <a href="#playback">Playback and Zoom</a>.</p>
+      <p>Below the waveform, the loudness stats for the side on show: RMS, PEAK, CREST, LUFS and FLOOR. They wrap onto a second row when the pane is too narrow for them. Drag the line between the file list and the waveform to widen either one.</p>
+
+      <h3 id="signal-chain">Signal Chain (bottom)</h3>
+      <p>The processing, as a row of cards in the order it runs, with an arrow from each to the next: <strong>HIGH PASS</strong> (DC, 40 or 80), <strong>DYNAMIC LEVELING</strong> (a switch, and a STRENGTH knob from Gentle to Aggressive), <strong>LOUDNESS NORM</strong> (a switch, and a TARGET knob in LUFS), <strong>LIMITER</strong> (the ceiling, from −6 to −1 dB), and <strong>OUTPUT</strong>, which sums up what comes out: a 24-bit WAV at the panel's sample rate, in stereo or one named channel. A card whose stage is off is grey, and its knob is faded. See the <a href="#pipeline">Processing Pipeline</a> for what each stage does.</p>
+      <p>Turn a knob by dragging up or down, by scrolling over it, or by clicking it and using the arrow keys. Point at any control for a description.</p>
 
       <h3>Settings Panel (right)</h3>
-      <p>All processing controls live here. Toggle the panel open or closed with the sliders icon in the toolbar. Settings, including Trash Originals and your custom presets, are saved between launches.</p>
+      <p>The output format — <strong>Sample Rate</strong>, <strong>Channels</strong> and <strong>Mono Channel</strong> — then <strong>Trash Originals</strong> and <strong>Output Dir</strong>. Toggle the panel open or closed with the sliders icon in the toolbar. Settings, including Trash Originals and your custom presets, are saved between launches.</p>
 
       <h3>Toolbar</h3>
       <p>Next to the session menu sits the <strong>Preset Picker</strong> — a dropdown menu for applying built-in or custom settings presets. The built-in presets are <em>Zoom 48 kHz</em>, <em>Broadcast Conform</em>, and <em>Clean &amp; Limit</em>. A preset sets how audio is processed; it never moves the download or output folder. Use <em>Save Current Settings…</em> to create a custom preset from your current settings. The label shows the active preset name, or <em>Custom</em> when settings don't match any saved preset.</p>
@@ -454,6 +460,33 @@
         <li>Right-click a row for <strong>Output Channels</strong> (see <a href="#channels">Per-Clip Output Channels</a>), <strong>Rename…</strong>, <strong>Set Cut…</strong> (see <a href="#notes">Clip Notes</a>) and <strong>Remove Processed Files</strong>.</li>
       </ul>
       <p>Adding a file whose name looks like a ClipHack output (<code>*clipped*.wav</code>) asks first, since processing it again makes another generation.</p>
+    </section>
+
+    <!-- PLAYBACK -->
+    <section id="playback">
+      <h2>Playback and Zoom</h2>
+      <p>Select a file to play it. A line on the waveform shows the position.</p>
+      <ul>
+        <li><strong>Space</strong> starts or stops playback.</li>
+        <li><strong>Click the waveform</strong> to move playback to that point. The hover readout gives the time under the pointer.</li>
+        <li><strong>← and →</strong> move playback 5 seconds back or forward.</li>
+        <li><strong>S</strong>, after processing, changes between the source and the output. Playback carries on from the same point, and the waveform, the stats and the format line follow. You can also click <strong>SOURCE</strong> or <strong>OUTPUT</strong>.</li>
+      </ul>
+      <p>Processing never trims a clip, so the source and the output share a timeline and switching lands on the same moment in each.</p>
+
+      <h3 id="match-loudness">Match Loudness</h3>
+      <p>On by default. It plays the louder of the source and the output at the level of the quieter one, so switching lets you hear what the processing did rather than a change in level. It never turns either one up. Its caption says which side it turned down and by how much, such as <code>source −6.2 dB</code>, or <em>already matched</em>. The setting is kept between launches.</p>
+      <p>When the output is one channel of the source, as Mono with Left or Right makes, <strong>SOURCE</strong> plays that channel alone, in both speakers, and the row says which. Match Loudness then compares the output with that channel, not with both.</p>
+      <p>Once <a href="#settings">Trash Originals</a> has moved a source to the Trash, <strong>SOURCE</strong> plays it from there. Empty the Trash and only the output is left to play.</p>
+
+      <h3 id="zoom">Zoom</h3>
+      <ul>
+        <li><strong>Pinch</strong> on the trackpad, or hold <strong>⌘</strong> and scroll, to zoom in or out at the pointer. At the closest zoom 10 ms fills the waveform and each sample shows.</li>
+        <li>A <strong>two-finger double tap</strong> zooms in, or shows the whole file again.</li>
+        <li>The View menu has <strong>Zoom In</strong> (⌘=), <strong>Zoom Out</strong> (⌘−) and <strong>Show Whole File</strong> (⌘0). They zoom at the playhead when it is in view.</li>
+        <li>When zoomed, a <strong>two-finger swipe</strong> or a mouse's scroll wheel moves along the file.</li>
+      </ul>
+      <p>A zoomed waveform has a time ruler under it, and under that a small view of the whole file with a box round the part on show: drag the box, or click elsewhere in the small view, to move. While playing, the view follows the playhead a page at a time, turning when it reaches the edge. Pan or zoom away from it while it plays and the view stays where you put it until the playhead comes back into view. The source and the output share the zoom, so switching keeps your place.</p>
     </section>
 
     <!-- DOWNLOADS -->
@@ -615,7 +648,7 @@ Mamdani_on_Jeffries.m4a
         <li>
           <div>
             <strong>High-Pass Filter + Phase Rotation</strong>
-            <span>High-pass filter at the selected cutoff (DC Block 20 Hz / 40 Hz / 80 Hz) removes low-frequency content and DC offset. An allpass filter at 200 Hz corrects the phase shift introduced by the high-pass.</span>
+            <span>High-pass filter at the selected cutoff (DC 20 Hz / 40 Hz / 80 Hz) removes low-frequency content and DC offset. An allpass filter at 200 Hz corrects the phase shift introduced by the high-pass.</span>
           </div>
         </li>
         <li>
@@ -647,7 +680,7 @@ Mamdani_on_Jeffries.m4a
     <!-- SETTINGS -->
     <section id="settings">
       <h2>Settings Reference</h2>
-      <p>Everything here applies to the whole queue, with one exception: channel handling can be overridden per clip — see <a href="#channels">Per-Clip Output Channels</a>.</p>
+      <p>Everything here applies to the whole queue, with one exception: channel handling can be overridden per clip — see <a href="#channels">Per-Clip Output Channels</a>. The output format, Trash Originals and the output folder are in the panel on the right; the processing is in the <a href="#signal-chain">signal chain</a> along the bottom of the window.</p>
 
       <h3>Output</h3>
       <table class="settings-table">
@@ -670,15 +703,24 @@ Mamdani_on_Jeffries.m4a
             <td>Left / Right</td>
             <td>For mono output from a stereo source, selects which channel to use. Disabled while Stereo is selected. Uses an explicit pan filter — not a downmix average.</td>
           </tr>
-          <tr>
-            <td>Ceiling</td>
-            <td>−6 to −1 dB</td>
-            <td>Brick-wall limiter ceiling, applied to sample peaks. Sets the maximum output level. −1 is the usual choice for clips headed into a podcast mix.</td>
-          </tr>
+        </tbody>
+      </table>
+
+      <h3>High Pass and Limiter</h3>
+      <table class="settings-table">
+        <thead>
+          <tr><th>Setting</th><th>Range</th><th>Description</th></tr>
+        </thead>
+        <tbody>
           <tr>
             <td>High Pass</td>
-            <td>DC Block · 40 Hz · 80 Hz</td>
-            <td>High-pass filter cutoff. DC Block (20 Hz) removes DC offset only, passing all audible content including bass fundamentals. 40 Hz removes subsonic rumble while preserving music bass. 80 Hz is the standard voice HPF — removes proximity effect and handling noise.</td>
+            <td>DC · 40 · 80 Hz</td>
+            <td>High-pass filter cutoff. DC (20 Hz) removes DC offset only, passing all audible content including bass fundamentals. 40 Hz removes subsonic rumble while preserving music bass. 80 Hz is the standard voice HPF — removes proximity effect and handling noise.</td>
+          </tr>
+          <tr>
+            <td>Limiter</td>
+            <td>−6 to −1 dB</td>
+            <td>Brick-wall limiter ceiling, applied to sample peaks. Always on: it sets the maximum output level. −1 is the usual choice for clips headed into a podcast mix.</td>
           </tr>
         </tbody>
       </table>
@@ -695,9 +737,9 @@ Mamdani_on_Jeffries.m4a
             <td>Enables bidirectional dynamic normalization (dynaudnorm). Best for inconsistent sources.</td>
           </tr>
           <tr>
-            <td>Aggressiveness</td>
-            <td>0.0 to 1.0</td>
-            <td>Controls the maximum gain and speed of the leveler. Higher values react faster and apply more correction.</td>
+            <td>Strength</td>
+            <td>Gentle · Low · Medium · High · Aggressive</td>
+            <td>Controls the maximum gain and speed of the leveler, from +6 dB of gain at Gentle to +15 dB at Aggressive. Stronger settings react faster and apply more correction.</td>
           </tr>
         </tbody>
       </table>
@@ -730,7 +772,7 @@ Mamdani_on_Jeffries.m4a
           <tr>
             <td>Trash Originals</td>
             <td>on</td>
-            <td>Moves each source file to the Trash once its processed output is written. The output is checked on disk first, and a file that fails to process is always kept. A volume with no Trash, such as a network share, keeps its originals, and ClipHack says which. Recover anything you want back from the Trash.</td>
+            <td>Moves each source file to the Trash once its processed output is written. The output is checked on disk first, and a file that fails to process is always kept. A volume with no Trash, such as a network share, keeps its originals, and ClipHack says which. Recover anything you want back from the Trash. <strong>SOURCE</strong> still plays a trashed original, until the Trash is emptied.</td>
           </tr>
         </tbody>
       </table>

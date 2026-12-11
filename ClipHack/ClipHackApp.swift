@@ -4,6 +4,8 @@ import SwiftUI
 @main
 struct ClipHackApp: App {
     @Environment(\.openWindow) private var openWindow
+    /// Published by the window on screen while it shows a clip.
+    @FocusedValue(\.waveformZoom) private var waveformZoom
 
     /// True when the process is hosting an XCTest run. The unit tests use this
     /// app as their XCTest host; firing the launch-time network update check in
@@ -25,6 +27,20 @@ struct ClipHackApp: App {
             ContentView()
         }
         .commands {
+            // The waveform's zoom, at the top of the View menu.
+            CommandGroup(before: .toolbar) {
+                Button("Zoom In") { waveformZoom?.zoomIn() }
+                    .keyboardShortcut("=", modifiers: .command)
+                    .disabled(waveformZoom?.canZoomIn != true)
+                Button("Zoom Out") { waveformZoom?.zoomOut() }
+                    .keyboardShortcut("-", modifiers: .command)
+                    .disabled(waveformZoom?.canZoomOut != true)
+                Button("Show Whole File") { waveformZoom?.fit() }
+                    .keyboardShortcut("0", modifiers: .command)
+                    .disabled(waveformZoom?.canZoomOut != true)
+                Divider()
+            }
+
             CommandGroup(replacing: .help) {
                 Button("ClipHack Help") {
                     openWindow(id: "help")

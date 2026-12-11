@@ -240,7 +240,10 @@ actor AudioProcessor {
         let resolvedURL = ClipHackFilename.uniqueOutputURL(finalURL, fm: fm)
         try fm.moveItem(at: tmpURL, to: resolvedURL)
 
-        return JobResult(id: id, input: input, output: resolvedURL)
+        // The same rule as the pan above: a mono output from a source of more
+        // than one channel is that one channel.
+        let sourceChannel = !stereoOutput && channels > 1 ? (monoChannel == .left ? 0 : 1) : nil
+        return JobResult(id: id, input: input, output: resolvedURL, sourceChannel: sourceChannel)
     }
 
     private func allocateOutput(
