@@ -27,8 +27,12 @@ struct ClipHackApp: App {
             ContentView()
         }
         .commands {
-            // The waveform's zoom, at the top of the View menu.
+            // The waveform panel's display and zoom, at the top of the View
+            // menu. Waveform and Spectrogram take ⌘1 and ⌘2, as Finder's
+            // View menu numbers its ways of showing a folder.
             CommandGroup(before: .toolbar) {
+                WaveformDisplayMenu()
+                Divider()
                 Button("Zoom In") { waveformZoom?.zoomIn() }
                     .keyboardShortcut("=", modifiers: .command)
                     .disabled(waveformZoom?.canZoomIn != true)

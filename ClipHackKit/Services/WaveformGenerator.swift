@@ -10,6 +10,10 @@ struct WaveformData: Sendable, Equatable {
     /// nil where nothing measured them (previews and tests), which leaves the
     /// waveform unzoomable.
     var detail: WaveformDetail? = nil
+    /// The spectrum over time, for the panel's spectrogram, from the same
+    /// pass. nil where nothing measured it (previews and tests), which leaves
+    /// the waveform on show.
+    var spectrogram: Spectrogram? = nil
 }
 
 enum WaveformGenerator {
@@ -56,6 +60,11 @@ enum WaveformGenerator {
             channels: channels,
             sampleRate: format.sampleRate
         )
+        var spectrogram = SpectrogramBuilder(
+            totalFrames: totalFrames,
+            channels: channels,
+            sampleRate: format.sampleRate
+        )
 
         file.framePosition = 0
         var globalFrame = 0
@@ -74,6 +83,7 @@ enum WaveformGenerator {
                 throw ProcessingError.analysisError("Could not access channel data")
             }
             try detail.consume(buffer)
+            try spectrogram.consume(buffer)
 
             // Walk the chunk one bucket-sized run at a time and take each run's
             // peak with vDSP_maxmgv (max |x|, NEON-vectorized) instead of a
@@ -108,7 +118,8 @@ enum WaveformGenerator {
             peaks: bucketPeaks,
             channelPeaks: channelBucketPeaks,
             channelCount: channels,
-            detail: detail.finish()
+            detail: detail.finish(),
+            spectrogram: spectrogram.finish()
         )
     }
 }
