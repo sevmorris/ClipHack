@@ -57,9 +57,12 @@ enum AudioAnalyzer {
             throw ProcessingError.analysisError("File does not exist")
         }
 
-        let file: AVAudioFile
+        // On FFmpeg's timeline, as every output is made and as ebur128 and
+        // loudnorm measure: for an MP3 or MP2, Core Audio's decode can start
+        // a few hundred samples off it, which moves where the blocks fall.
+        let file: AlignedAudioFile
         do {
-            file = try AVAudioFile(forReading: url)
+            file = try AlignedAudioFile(forReading: url)
         } catch {
             throw ProcessingError.analysisError("Could not open audio file: \(error.localizedDescription)")
         }

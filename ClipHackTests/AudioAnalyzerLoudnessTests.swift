@@ -143,6 +143,26 @@ final class AudioAnalyzerLoudnessTests: XCTestCase {
         XCTAssertEqual(ours, theirs, accuracy: 0.05, "ClipHack \(ours) LUFS, ebur128 \(theirs) LUFS")
     }
 
+    /// An MP3 is measured on FFmpeg's timeline (`AlignedAudioFile`), where
+    /// `ebur128` measures it. Core Audio's decode of this mono MP3 starts
+    /// 576 samples later, enough to move where the blocks fall: read that
+    /// way, it measured 0.13 LU above `ebur128`.
+    func testMP3MatchesFFmpegEbur128() async throws {
+        let speech = try makeSpeechLike(name: "speech.wav", stereo: false, duration: 5)
+        let mp3 = workDir.appendingPathComponent("speech.mp3")
+        try IntegrationFFmpeg.run(ffmpeg: ffmpeg, args: [
+            "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", speech.path,
+            "-c:a", "libmp3lame", "-b:a", "128k",
+            mp3.path
+        ])
+
+        let ours = try await AudioAnalyzer.analyze(url: mp3).lufs
+        let theirs = try IntegrationFFmpeg.ebur128IntegratedLoudness(ffmpeg: ffmpeg, url: mp3, directory: workDir)
+
+        XCTAssertEqual(ours, theirs, accuracy: 0.05, "ClipHack \(ours) LUFS, ebur128 \(theirs) LUFS")
+    }
+
     /// The file's figure and each channel's own, which playback matches a
     /// mono output against, read what `ebur128` reads for the stereo file
     /// and for each channel alone. Without the overlap the file read 0.35 LU
