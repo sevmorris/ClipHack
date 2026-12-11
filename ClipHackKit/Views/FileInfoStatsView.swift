@@ -20,7 +20,14 @@ struct FileInfoStatsView: View {
                       valueColor: stats.map { peakColor($0.peak) } ?? .primary,
                       help: "Orange: near-clip (≥ −3 dBFS)  •  Red: clipping (≥ 0 dBFS)")
             statBlock("CREST", stats.map { String(format: "%.1f dB",   $0.crest) } ?? "---")
-            statBlock("LUFS",  stats.map { String(format: "%.1f",      $0.lufs)  } ?? "---")
+            // The analyzer's −144 is a clip shorter than one 400 ms gating
+            // block, which has no integrated loudness; the file list leaves
+            // it out too.
+            if let stats, stats.lufs <= -100 {
+                statBlock("LUFS", "---", help: "Too short to measure: integrated loudness needs at least 400 ms of audio")
+            } else {
+                statBlock("LUFS",  stats.map { String(format: "%.1f",      $0.lufs)  } ?? "---")
+            }
             if let nf = stats?.noiseFloor {
                 statBlock("FLOOR", String(format: "%.1f dBFS", nf),
                           valueColor: noiseFloorColor(nf),
