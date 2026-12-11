@@ -318,15 +318,20 @@ private struct KWeightCoeffs {
         pre_a1 = 2 * (Kssq - 1) / d1
         pre_a2 = (1 - sqrt2 * Ks + Kssq) / d1
 
-        // Stage 2: RLB high-pass weighting filter
+        // Stage 2: RLB high-pass weighting filter. Its numerator is 1, -2, 1,
+        // as in BS.1770's own coefficients and in libebur128 (FFmpeg's
+        // `ebur128`), not divided by d2 as the denominator is. That leaves
+        // the filter about 0.04 dB above unity in its passband, and BS.1770's
+        // -0.691 offset is calibrated with that gain in: dividing the
+        // numerator too read everything 0.04 LU low.
         let f0h: Double = 38.13547087602444
         let Q:   Double = 0.5003270373253953
         let Kh   = tan(Double.pi * f0h / sampleRate)
         let Khsq = Kh * Kh
         let d2 = 1 + Kh / Q + Khsq
-        hp_b0 =  1.0 / d2
-        hp_b1 = -2.0 / d2
-        hp_b2 =  1.0 / d2
+        hp_b0 =  1.0
+        hp_b1 = -2.0
+        hp_b2 =  1.0
         hp_a1 = 2 * (Khsq - 1) / d2
         hp_a2 = (1 - Kh / Q + Khsq) / d2
     }

@@ -82,6 +82,23 @@ final class AudioAnalyzerLoudnessTests: XCTestCase {
         XCTAssertEqual(ours, theirs, accuracy: 0.1, "ClipHack \(ours) LUFS, ebur128 \(theirs) LUFS")
     }
 
+    /// BS.1770's own calibration: a full-scale 1 kHz sine in one channel
+    /// reads −3.01 LKFS. With the RLB filter's numerator divided down to
+    /// unity gain, ClipHack read it −3.05.
+    func testFullScaleSineReadsBS1770Calibration() async throws {
+        let sine = workDir.appendingPathComponent("sine.wav")
+        try IntegrationFFmpeg.run(ffmpeg: ffmpeg, args: [
+            "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "aevalsrc=sin(2*PI*1000*t):s=48000:d=3",
+            "-c:a", "pcm_f32le",
+            sine.path
+        ])
+
+        let lufs = try await AudioAnalyzer.analyze(url: sine).lufs
+
+        XCTAssertEqual(lufs, -3.01, accuracy: 0.02)
+    }
+
     // MARK: Gating blocks: 400 ms, one every 100 ms
 
     /// Four 100 ms steps make a block, and every step after makes another
