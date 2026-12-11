@@ -4,8 +4,15 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.34.6] — 2026-12-10
+
+The bundled FFmpeg is rebuilt with LAME 4.1. Clips come out the same.
+
 **Changed**
 - **LAME 4.1.** The bundled FFmpeg is rebuilt with LAME 4.1, up from 4.0. ClipHack reads MP3 but never writes it, so processed clips are unchanged: in a comparison of the two builds over 17 test files, every stage came out bit-identical. The build is otherwise the same FFmpeg 9.0.3, now recipe revision r6 (`ffmpeg-deps-9.0.3-audio-arm64-r6`).
+
+**Developer**
+- `check-shared.sh`, shared verbatim with the sibling apps, no longer compares Barkeep, which Dipstick 0.17 took in as its Homebrew window.
 
 ## [1.34.5] — 2026-12-06
 
