@@ -4,6 +4,9 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+**Fixed**
+- **Stereo loudness reads right.** The LUFS figure for a stereo file now follows ITU-R BS.1770, which sums the channels' energy where ClipHack averaged it, so stereo files read about 3 dB higher than before and agree with FFmpeg's `ebur128` filter and other BS.1770 meters. A stereo speech clip that read −17.8 LUFS now reads −14.8, as `ebur128` has it. Mono files read as before. Processing is unchanged: loudness normalization takes FFmpeg's own measurement, not this figure.
+
 ## [1.34.6] — 2026-12-10
 
 The bundled FFmpeg is rebuilt with LAME 4.1. Clips come out the same.

@@ -143,10 +143,7 @@ enum AudioAnalyzer {
 
                 blockCurrentFrames += 1
                 if blockCurrentFrames >= blockFrames {
-                    var avgSq = 0.0
-                    for ch in 0..<channels { avgSq += blockChannelSumSq[ch] / Double(blockCurrentFrames) }
-                    avgSq /= Double(channels)
-                    blockMeanSqs.append(avgSq)
+                    blockMeanSqs.append(summedMeanSquare(blockChannelSumSq, frames: blockCurrentFrames))
 
                     let blockRms = sqrt(blockMonoSumSq / Double(blockCurrentFrames))
                     blockRmsValues.append(blockRms)
@@ -161,10 +158,7 @@ enum AudioAnalyzer {
 
         // Flush partial last block
         if blockCurrentFrames > 0 {
-            var avgSq = 0.0
-            for ch in 0..<channels { avgSq += blockChannelSumSq[ch] / Double(blockCurrentFrames) }
-            avgSq /= Double(channels)
-            blockMeanSqs.append(avgSq)
+            blockMeanSqs.append(summedMeanSquare(blockChannelSumSq, frames: blockCurrentFrames))
 
             let blockRms = sqrt(blockMonoSumSq / Double(blockCurrentFrames))
             blockRmsValues.append(blockRms)
@@ -191,6 +185,18 @@ enum AudioAnalyzer {
         }
 
         return AudioStats(rms: rmsDb, peak: peakDb, crest: crestDb, lufs: lufs, noiseFloor: noiseFloor)
+    }
+
+    /// One block's loudness energy: the channels' K-weighted mean squares
+    /// summed, as ITU-R BS.1770 combines them, so a stereo file reads what
+    /// FFmpeg's `ebur128` and other BS.1770 meters show, and 3.01 dB above
+    /// either of two identical channels alone. Every channel is weighted 1.0:
+    /// BS.1770 gives L, R and C 1.0, but the surrounds 1.41 and the LFE 0,
+    /// which ClipHack does not tell apart, so a file of more than two
+    /// channels can read slightly off.
+    nonisolated static func summedMeanSquare(_ channelSumSquares: [Double], frames: Int) -> Double {
+        guard frames > 0 else { return 0 }
+        return channelSumSquares.reduce(0, +) / Double(frames)
     }
 
     /// Applies ITU-R BS.1770 absolute + relative gating to block mean-squares.
