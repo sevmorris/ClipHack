@@ -834,6 +834,7 @@ clip-48knorm-clipped-3dB.wav</code></pre>
 
       <h3 id="damaged">Damaged files</h3>
       <p>A clip can be damaged or cut short, for example by an incomplete copy or a download that lost a piece. ClipHack processes the audio it can read, then compares the output with what the source says it holds. If audio is missing, or FFmpeg reported errors while reading the file, a notice names the file when the batch is done and says how much is missing when that can be measured. Its original stays where it is, even with <a href="#settings">Trash Originals</a> on. Compare the two before you use the output, and download the clip again if you can.</p>
+      <p>If no audio can be read at all, the file fails and nothing is written. An RF64 recording that was never finished can do this even though its audio is there, because its header says it holds none.</p>
       <p>Some harmless files are named too: an MP3 with stray data in it makes FFmpeg report errors, and its output may be fine. And some damage can't be found. A raw <code>.aac</code> file, and an MP3 that doesn't store its length, say nothing about how long they should be, and in a WAV or AIFF a damaged stretch reads as ordinary samples.</p>
     </section>
 

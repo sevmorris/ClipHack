@@ -198,6 +198,53 @@ final class AudioLossTests: XCTestCase {
         }
     }
 
+    /// FFmpeg reads no audio from an RF64 whose `ds64` sizes are 0, which a
+    /// recorder that never closed the file leaves, and FFmpeg itself when it
+    /// writes to a pipe. It exits 0 and writes a WAV that is only a header.
+    /// That came out as a success with no notice, so the original went to the
+    /// Trash. The source is read by the resampler, by the channel pick or by
+    /// the high pass, whichever comes first.
+    func testAFileNoAudioIsReadFromFails() async throws {
+        let blank = workDir.appendingPathComponent("blank-size.wav")
+        try makeTone(blank, seconds: 5, codec: ["-c:a", "pcm_s24le", "-rf64", "always"])
+        var data = try Data(contentsOf: blank)
+        // After the chunk's own size: the file's, the audio's and the sample count.
+        let sizes = try XCTUnwrap(data.range(of: Data("ds64".utf8))).upperBound + 4
+        data.replaceSubrange(sizes..<(sizes + 24), with: Data(count: 24))
+        try data.write(to: blank)
+        let empty = workDir.appendingPathComponent("empty.wav")
+        try makeTone(empty, seconds: 1, codec: ["-t", "0", "-c:a", "pcm_s16le"])
+
+        for input in [blank, empty] {
+            for (rate, stereo) in [(ClipHackSettings.SampleRate.s44100, false), (.s48000, false), (.s48000, true)] {
+                let name = "\(input.lastPathComponent) at \(rate), stereo \(stereo)"
+                let out = try folder("out-\(UUID().uuidString)")
+                let batch = try await process([input], into: out) {
+                    $0.sampleRate = rate
+                    $0.stereoOutput = stereo
+                }
+                // Only a success has its original moved to the Trash.
+                XCTAssertEqual(batch.successes.map(\.output.lastPathComponent), [], name)
+                XCTAssertEqual(batch.failures.map(\.message), ["No audio could be read from this file, so no output was written. It may be empty, or a recording that was never finished."], name)
+                XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: out.path), [], name)
+            }
+        }
+    }
+
+    /// Silence is audio: it must not be taken for a file that gave none.
+    func testASilentFileStillSucceeds() async throws {
+        let input = workDir.appendingPathComponent("silent.wav")
+        try IntegrationFFmpeg.run(ffmpeg: tools.ffmpeg, args: [
+            "-nostdin", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "2", "-c:a", "pcm_s24le", input.path,
+        ])
+        let batch = try await process([input], into: try folder("out"))
+        let result = try XCTUnwrap(batch.successes.first, batch.failures.map(\.message).joined())
+        XCTAssertNil(result.sourceIssue)
+        let measured = try await length(result.output)
+        XCTAssertEqual(measured, 2, accuracy: 0.01)
+    }
+
     /// Its audio ends before its picture, and the cut falls in what is left:
     /// nothing a clip is made from is gone.
     func testAVideoThatLostOnlyPictureHasNoIssue() async throws {

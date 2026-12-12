@@ -4,9 +4,10 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
-The new check for damaged and cut-short clips missed some cut WAVs, and named some files that had lost nothing.
+The new check for damaged and cut-short clips missed some cut WAVs and files with no readable audio, and named some files that had lost nothing.
 
 **Fixed**
+- **A file that no audio could be read from came out as an empty WAV and counted as a success**, and with Trash Originals on nothing kept its original. An RF64 recording that was never closed is one, and so is one that FFmpeg wrote to a pipe: the size in its header is 0, so FFmpeg reads nothing. Such a file now fails with a message, nothing is written, and its original stays where it is.
 - **Some WAVs that were cut short still passed as whole**, and with Trash Originals on the original went to the Trash. It depended on where the cut fell, and could happen at any bit depth. ClipHack now reads the size of the audio from the file's own header.
 - **A complete WAV from a streaming recorder was reported as cut short.** Tools such as SoX and `arecord` leave a placeholder where the size goes when they write to a pipe, and the check took it for a real one.
 - **A video that had lost only picture was reported as cut short.** When the end of an MP4 or MOV is missing but all its audio is there, there is no notice now. One that has lost audio is still reported.
@@ -16,6 +17,7 @@ The new check for damaged and cut-short clips missed some cut WAVs, and named so
 
 **Developer**
 - `SourceEnd` reads the chunk sizes of WAV, RF64, RIFX and Wave64 files, and replaces the rule that looked for FFmpeg's "corrupt input packet" line. Its MP4 rule applies only to fragmented files. These are WaxOn/WaxOff's rules, with RF64 and RIFX added, since the log rule caught those.
+- `AudioProcessor.runStep` throws `noAudioRead` when the WAV made from the source is under a millisecond long. FFmpeg's `-ignore_length` can read such an RF64, but it takes any chunk after the audio for sound, so ClipHack doesn't use it.
 
 ## [1.36.1] — 2026-12-11
 
