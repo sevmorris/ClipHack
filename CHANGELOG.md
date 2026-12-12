@@ -4,6 +4,8 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.36.2] — 2026-12-12
+
 Loud clips are no longer clipped on the way through.
 
 **Fixed**
