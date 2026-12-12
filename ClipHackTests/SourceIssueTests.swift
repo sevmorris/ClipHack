@@ -105,19 +105,29 @@ final class SourceEndTests: XCTestCase {
     }
 
     private func big(_ value: UInt64, _ count: Int) -> [UInt8] {
-        (0..<count).reversed().map { UInt8(truncatingIfNeeded: value >> (8 * UInt64($0))) }
+        (0..<count).reversed().map { (byte: Int) -> UInt8 in
+            UInt8(truncatingIfNeeded: value >> UInt64(8 * byte))
+        }
     }
 
+    private func text(_ string: String) -> [UInt8] { Array(string.utf8) }
+
+    private func zeros(_ count: Int) -> [UInt8] { [UInt8](repeating: 0, count: count) }
+
+    /// Joins the parts of a file. Chains of `+` over array literals take
+    /// Xcode 26.3's type checker too long, and it gives up.
+    private func join(_ parts: [UInt8]...) -> [UInt8] { parts.flatMap { $0 } }
+
     private func page(body: Int) -> [UInt8] {
-        Array("OggS".utf8) + [UInt8](repeating: 0, count: 22) + [1, UInt8(body)] + [UInt8](repeating: 7, count: body)
+        join(text("OggS"), zeros(22), [1, UInt8(body)], [UInt8](repeating: 7, count: body))
     }
 
     func testAnOggFileEndsWithItsLastPage() throws {
-        let whole = page(body: 200) + page(body: 100)
+        let whole = join(page(body: 200), page(body: 100))
         XCTAssertFalse(try isCut(whole))
         XCTAssertTrue(try isCut(Array(whole.dropLast())), "in the page's audio")
         XCTAssertTrue(try isCut(Array(whole.dropLast(110))), "in the page's header")
-        XCTAssertFalse(try isCut(whole + Array("TAG".utf8) + [UInt8](repeating: 0, count: 125)), "a tag after the last page")
+        XCTAssertFalse(try isCut(join(whole, text("TAG"), zeros(125))), "a tag after the last page")
     }
 
     /// The last page is found in a file longer than the stretch read for it.
@@ -128,8 +138,7 @@ final class SourceEndTests: XCTestCase {
     }
 
     private func caf(size: UInt64, audio: Int) -> [UInt8] {
-        Array("caff".utf8) + [0, 1, 0, 0] + Array("desc".utf8) + big(32, 8) + [UInt8](repeating: 0, count: 32)
-            + Array("data".utf8) + big(size, 8) + [UInt8](repeating: 0, count: audio)
+        join(text("caff"), [0, 1, 0, 0], text("desc"), big(32, 8), zeros(32), text("data"), big(size, 8), zeros(audio))
     }
 
     func testACAFIsCutWhenItsDataChunkIsLongerThanTheFile() throws {
@@ -139,29 +148,28 @@ final class SourceEndTests: XCTestCase {
     }
 
     private func box(_ type: String, _ count: Int) -> [UInt8] {
-        big(UInt64(count + 8), 4) + Array(type.utf8) + [UInt8](repeating: 0, count: count)
+        join(big(UInt64(count + 8), 4), text(type), zeros(count))
     }
 
     func testAnMP4IsCutWhenItsLastBoxIsLongerThanTheFile() throws {
-        let whole = box("ftyp", 20) + box("moov", 100) + box("moof", 50) + box("mdat", 500)
+        let whole = join(box("ftyp", 20), box("moov", 100), box("moof", 50), box("mdat", 500))
         XCTAssertFalse(try isCut(whole))
         XCTAssertTrue(try isCut(Array(whole.dropLast(100))), "in the audio")
         XCTAssertTrue(try isCut(Array(whole.dropLast(530))), "in the fragment's index")
-        XCTAssertFalse(try isCut(whole + Array("some junk after the end".utf8)), "junk reads as a box, but not as audio")
-        XCTAssertFalse(try isCut(box("ftyp", 20) + big(0, 4) + Array("mdat".utf8) + [1, 2, 3]), "a size of 0 means to the end")
-        let long = big(1, 4) + Array("mdat".utf8) + big(516, 8) + [UInt8](repeating: 0, count: 500)
-        XCTAssertFalse(try isCut(box("ftyp", 20) + long), "a 64-bit size")
-        XCTAssertTrue(try isCut(box("ftyp", 20) + long.dropLast(9)))
+        XCTAssertFalse(try isCut(join(whole, text("some junk after the end"))), "junk reads as a box, but not as audio")
+        XCTAssertFalse(try isCut(join(box("ftyp", 20), big(0, 4), text("mdat"), [1, 2, 3])), "a size of 0 means to the end")
+        let long = join(big(1, 4), text("mdat"), big(516, 8), zeros(500))
+        XCTAssertFalse(try isCut(join(box("ftyp", 20), long)), "a 64-bit size")
+        XCTAssertTrue(try isCut(join(box("ftyp", 20), Array(long.dropLast(9)))))
     }
 
     private func asf(claims size: UInt64, broadcast: Bool, total: Int) -> [UInt8] {
-        let header: [UInt8] = [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C]
-            + [UInt8](repeating: 0, count: 14)
-        let properties: [UInt8] = [0xA1, 0xDC, 0xAB, 0x8C, 0x47, 0xA9, 0xCF, 0x11, 0x8E, 0xE4, 0x00, 0xC0, 0x0C, 0x20, 0x53, 0x65]
-            + [UInt8](repeating: 0, count: 24) + big(size, 8).reversed() + [UInt8](repeating: 0, count: 40)
-            + [broadcast ? 1 : 2, 0, 0, 0] + [UInt8](repeating: 0, count: 12)
-        let start = header + properties
-        return start + [UInt8](repeating: 0, count: total - start.count)
+        let headerID: [UInt8] = [0x30, 0x26, 0xB2, 0x75, 0x8E, 0x66, 0xCF, 0x11, 0xA6, 0xD9, 0x00, 0xAA, 0x00, 0x62, 0xCE, 0x6C]
+        let propertiesID: [UInt8] = [0xA1, 0xDC, 0xAB, 0x8C, 0x47, 0xA9, 0xCF, 0x11, 0x8E, 0xE4, 0x00, 0xC0, 0x0C, 0x20, 0x53, 0x65]
+        let flags: [UInt8] = [broadcast ? 1 : 2, 0, 0, 0]
+        let littleEndianSize: [UInt8] = big(size, 8).reversed()
+        let start = join(headerID, zeros(14), propertiesID, zeros(24), littleEndianSize, zeros(40), flags, zeros(12))
+        return join(start, zeros(total - start.count))
     }
 
     func testAWMAIsCutWhenItsHeaderGivesALargerFile() throws {
