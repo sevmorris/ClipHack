@@ -291,7 +291,8 @@ public struct ContentView: View {
                     failed: file.hasFailed,
                     playback: playback,
                     viewport: viewport,
-                    url: file.displayedAudioURL
+                    url: file.displayedAudioURL,
+                    loudness: file.displayedLoudness
                 )
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.black.opacity(0.05))

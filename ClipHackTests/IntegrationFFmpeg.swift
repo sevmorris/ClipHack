@@ -39,23 +39,34 @@ enum IntegrationFFmpeg {
     /// readings go to a file in `directory`, whose path must not hold a
     /// character the filter graph treats specially (`:` `,` `'` `\`).
     static func ebur128IntegratedLoudness(ffmpeg: String, url: URL, directory: URL) throws -> Double {
+        guard let last = try ebur128Values("I", ffmpeg: ffmpeg, url: url, directory: directory).last else {
+            throw NSError(domain: "IntegrationFFmpeg", code: 0, userInfo: [
+                NSLocalizedDescriptionKey: "ebur128 printed no integrated loudness for \(url.lastPathComponent)"
+            ])
+        }
+        return last
+    }
+
+    /// `ebur128`'s short-term loudness (3 s) after each 100 ms of the file.
+    /// The first 29 cover less than a whole window.
+    static func ebur128ShortTermLoudness(ffmpeg: String, url: URL, directory: URL) throws -> [Double] {
+        try ebur128Values("S", ffmpeg: ffmpeg, url: url, directory: directory)
+    }
+
+    private static func ebur128Values(_ key: String, ffmpeg: String, url: URL, directory: URL) throws -> [Double] {
         let log = directory.appendingPathComponent("ebur128-\(UUID().uuidString).txt")
         defer { try? FileManager.default.removeItem(at: log) }
         try run(ffmpeg: ffmpeg, args: [
             "-nostdin", "-hide_banner", "-loglevel", "error", "-nostats",
             "-i", url.path,
-            "-af", "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.I:file=\(log.path)",
+            "-af", "ebur128=metadata=1,ametadata=mode=print:key=lavfi.r128.\(key):file=\(log.path)",
             "-f", "null", "-"
         ])
-        let text = try String(contentsOf: log, encoding: .utf8)
-        let prefix = "lavfi.r128.I="
-        guard let last = text.split(separator: "\n").last(where: { $0.hasPrefix(prefix) }),
-              let value = Double(last.dropFirst(prefix.count)) else {
-            throw NSError(domain: "IntegrationFFmpeg", code: 0, userInfo: [
-                NSLocalizedDescriptionKey: "ebur128 printed no integrated loudness for \(url.lastPathComponent)"
-            ])
-        }
-        return value
+        let prefix = "lavfi.r128.\(key)="
+        return try String(contentsOf: log, encoding: .utf8)
+            .split(separator: "\n")
+            .filter { $0.hasPrefix(prefix) }
+            .compactMap { Double($0.dropFirst(prefix.count)) }
     }
 
     static func run(ffmpeg: String, args: [String]) throws {

@@ -167,6 +167,32 @@ final class PlaybackTests: XCTestCase {
         XCTAssertEqual(file.displayedFileInfo?.format, "MP3")
     }
 
+    /// The colours and the hover readout's loudness come from the file whose
+    /// waveform is drawn. The output's stats and waveform land in either
+    /// order, and neither may show with the source's.
+    func testTheColoursFollowTheWaveformDrawn() {
+        func stats(_ lufs: Float) -> AudioStats {
+            AudioStats(rms: -20, peak: -3, crest: 17, lufs: Double(lufs), loudness: LoudnessMap(
+                shortTerm: [lufs], integrated: lufs, bucketSeconds: 60, loudestStart: 0
+            ))
+        }
+        let wave = WaveformData(peaks: [0.5], channelPeaks: [[0.5]], channelCount: 1)
+        var file = processedFile(sourceChannel: nil)
+        file.waveform = wave
+        file.analysisStats = stats(-21)
+        file.outputStats = stats(-19)
+        XCTAssertEqual(file.displayedLoudness?.integrated, -21, "the source's waveform is still drawn")
+
+        file.outputWaveform = wave
+        XCTAssertEqual(file.displayedLoudness?.integrated, -19)
+
+        file.outputStats = nil
+        XCTAssertNil(file.displayedLoudness, "the output is drawn and not measured yet")
+
+        file.showingSource = true
+        XCTAssertEqual(file.displayedLoudness?.integrated, -21)
+    }
+
     func testTheViewModelSwitchesBetweenSourceAndOutput() {
         let vm = ContentViewModel()
         let processed = processedFile(sourceChannel: nil)

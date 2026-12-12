@@ -37,8 +37,10 @@ public struct HelpView: View {
                 }
                 section("Playback and Zoom") {
                     text("Select a file to play it. The play button and the time are above the waveform, and a line on the waveform shows the position.")
+                    text("The colour of the waveform shows how loud each part is against the whole file: blue for the quietest parts, through violet and magenta, to red in light mode, or orange and yellow in dark mode, for the loudest. The legend in the corner shows the scale. Put the pointer on the waveform to see the time and the loudness there. A clip shorter than 3 seconds has no loudness colours.")
                     definition("Space", "Starts or stops playback.")
                     definition("Click the waveform", "Moves playback to that point.")
+                    definition("▼", "Marks the loudest 3 seconds of the file. Click it to play from there.")
                     definition("← and →", "Moves playback back or forward 5 seconds.")
                     definition("S", "After processing, changes between the source and the output. Playback continues at the same point, and the waveform, the stats and the format line follow. You can also click SOURCE or OUTPUT.")
                     definition("Pinch, or ⌘ and scroll", "Zooms the waveform in or out at the pointer. At the closest zoom you can see each sample. A two-finger double tap zooms in, or shows the whole file again.")

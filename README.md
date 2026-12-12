@@ -23,6 +23,7 @@ ClipHack is an internal tool. It prepares third-party audio clips (for example: 
 * **Peak control:** The tool applies a brick-wall limiter at the native sample rate, holding sample peaks at the ceiling you set (from -6 dB to -1 dB).
 * **Signal chain:** The processing settings are in a row of cards along the bottom of the window, in the order that the tool applies them.
 * **Playback and comparison:** You can play a file from its waveform. After processing, you can switch between the source and the output at the same moment, at the same loudness.
+* **Loudness colours:** The colour of the waveform shows how loud each part of a file is. A ▼ marks the loudest 3 seconds.
 * **Zoom:** You can zoom the waveform in until you see each sample.
 * **Spectrogram:** You can show the frequencies in a file over time in place of the waveform. It zooms, plays and switches between the source and the output as the waveform does.
 * **Download from URL:** You can paste or drop a web link into the application. The tool downloads the audio into the file list. It uses the included yt-dlp software.
@@ -120,8 +121,11 @@ To record the cut of a clip, right-click the row and select **Set Cut…**. Type
 
 Select a file to play it. A line on the waveform shows the position.
 
+The colour of the waveform shows the loudness of each part, compared with the loudness of the full file. Quiet parts are blue. Then the colour changes through violet and magenta. The loudest parts are red in light mode, or orange and yellow in dark mode. Put the pointer on the waveform to see the time and the loudness.
+
 * **Space:** Start or stop playback.
 * **Click the waveform:** Move playback to that point.
+* **Click the ▼:** Play from the loudest 3 seconds of the file.
 * **Left Arrow and Right Arrow:** Move playback 5 seconds back or forward.
 * **S:** After processing, switch between the source and the output. Playback continues at the same point. You can also click **SOURCE** or **OUTPUT**.
 * **Pinch, or Command and scroll:** Zoom the waveform in or out at the pointer. A two-finger double tap zooms in, or shows all of the file again.
