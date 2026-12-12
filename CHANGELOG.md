@@ -4,36 +4,23 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
-The new check for damaged and cut-short clips missed some cut WAVs and files with no readable audio, and named some files that had lost nothing.
+## [1.36.1] — 2026-12-12
 
-**Fixed**
-- **A file that no audio could be read from came out as an empty WAV and counted as a success**, and with Trash Originals on nothing kept its original. An RF64 recording that was never closed is one, and so is one that FFmpeg wrote to a pipe: the size in its header is 0, so FFmpeg reads nothing. Such a file now fails with a message, nothing is written, and its original stays where it is.
-- **Some WAVs that were cut short still passed as whole**, and with Trash Originals on the original went to the Trash. It depended on where the cut fell, and could happen at any bit depth. ClipHack now reads the size of the audio from the file's own header.
-- **A complete WAV from a streaming recorder was reported as cut short.** Tools such as SoX and `arecord` leave a placeholder where the size goes when they write to a pipe, and the check took it for a real one.
-- **A video that had lost only picture was reported as cut short.** When the end of an MP4 or MOV is missing but all its audio is there, there is no notice now. One that has lost audio is still reported.
-
-**Documentation**
-- The theory page explains how the end of a WAV is checked, and why an ordinary MP4 is held to its length instead.
-
-**Developer**
-- `SourceEnd` reads the chunk sizes of WAV, RF64, RIFX and Wave64 files, and replaces the rule that looked for FFmpeg's "corrupt input packet" line. Its MP4 rule applies only to fragmented files. These are WaxOn/WaxOff's rules, with RF64 and RIFX added, since the log rule caught those.
-- `AudioProcessor.runStep` throws `noAudioRead` when the WAV made from the source is under a millisecond long. FFmpeg's `-ignore_length` can read such an RF64, but it takes any chunk after the audio for sound, so ClipHack doesn't use it.
-
-## [1.36.1] — 2026-12-11
-
-Four ways a batch could lose audio, or process the wrong audio, and still report success are fixed. WaxOn/WaxOff had the first three too.
+Five ways a batch could lose audio, or process the wrong audio, and still report success are fixed. WaxOn/WaxOff had the first four too.
 
 **Fixed**
 - **Two files whose names differ only in capital letters could be mixed into one output.** With one output folder, `Interview.wav` and `interview.wav` were given one name, and macOS treats the two as one file. When both were being written at once, one clip reported success with the other's audio mixed into it, and with Trash Originals on its original went to the Trash. The other failed with "Processing produced no output". The second now gets a tag in its name, as two identical names already did.
-- **A damaged or cut-short clip was processed short with no warning**, and its original went to the Trash. A notice now names each such file, says how much audio is missing when that can be measured, and its original stays where it is. This covers every format ClipHack accepts, including a download that lost a piece in the middle. An MP3 with stray data in it may be named when its output is fine.
+- **A damaged or cut-short clip was processed short with no warning**, and its original went to the Trash. A notice now names each such file, says how much audio is missing when that can be measured, and its original stays where it is. It checks every format ClipHack accepts, and finds a download that lost a piece in the middle too. Some damage still can't be found, such as a cut in a raw `.aac` file, which doesn't say how long it should be. An MP3 with stray data in it may be named when its output is fine.
+- **A file that no audio could be read from came out as an empty WAV and counted as a success**, and with Trash Originals on its original went to the Trash. An RF64 recording that was never closed is one, and so is one that FFmpeg wrote to a pipe: the size in its header is 0, so FFmpeg reads nothing. Such a file now fails with a message, nothing is written, and its original stays where it is.
 - **A WAV over 4 GB had a broken header**, so Apple's audio tools read only the first part of it: 4 h 8 min of a 4 h 20 min clip. That is stereo at 48 kHz; more channels reach it sooner. Such a file is now written as RF64, the version of WAV for large files. Smaller files stay plain WAVs.
 - **A video with two audio tracks could be processed from the wrong one.** The first track is now always used, the one ClipHack reads the sample rate and channels from. FFmpeg could pick another that was marked as the default.
 
 **Documentation**
-- The manual has a Damaged files section, and says which names count as the same and when a file is RF64. The theory page explains how a damaged source is found, where Dynamic Leveling's trim length comes from, and RF64. The in-app Help and the README say that a damaged original is kept.
+- The manual has a Damaged files section, and says which names count as the same and when a file is RF64. The theory page explains how a damaged source is found, how the end of a WAV is checked, why an ordinary MP4 is held to its length instead, where Dynamic Leveling's trim length comes from, and RF64. The in-app Help and the README say that a damaged original is kept.
 
 **Developer**
-- `SourceIssue` decides whether a source lost audio, with WaxOn/WaxOff's rules: the length its stream claims, the measured length of the WAV made from it, and the log of the run that read it, from `FFmpegRunner.captureLog`. `SourceEnd` is ClipHack's own. It finds an Ogg, Opus, CAF, MP4 or WMA file that stops inside something its container says is longer, where FFmpeg says little or nothing. `AudioProcessor.runStep` runs every stage but the last, and checks the one that reads the source. `ClipHackFilename.fileKey` is the case-insensitive key that the output names and `OriginalFileTrash` compare, and `FFmpegFilters.wavMuxerOptions` (`-rf64 auto`) goes on every WAV.
+- `SourceIssue` decides whether a source lost audio, with WaxOn/WaxOff's rules: the length its stream claims, the measured length of the WAV made from it, and the log of the run that read it, from `FFmpegRunner.captureLog`. `SourceEnd` finds a WAV, RF64, RIFX, Wave64, CAF, Ogg, Opus, WMA or fragmented MP4 file that stops inside something its container says is longer, where FFmpeg's log can't be relied on. It knows the placeholder sizes that SoX, `arecord` and other streaming recorders leave in a complete WAV. `AudioProcessor.runStep` runs every stage but the last, and checks the one that reads the source. `ClipHackFilename.fileKey` is the case-insensitive key that the output names and `OriginalFileTrash` compare, and `FFmpegFilters.wavMuxerOptions` (`-rf64 auto`) goes on every WAV.
+- `AudioProcessor.runStep` throws `noAudioRead` when the WAV made from the source is under a millisecond long. FFmpeg's `-ignore_length` can read such an RF64, but it takes any chunk after the audio for sound, so ClipHack doesn't use it.
 - Another WaxOn/WaxOff fault, Dynamic Leveling trimming a raw AAC or an MP3 with no Xing header to a guessed length, was never in ClipHack: its leveler measures the stage before it. A test now holds it to that.
 - `AudioLossTests` runs each case through the real processor: cut files of every format, damaged middles, and healthy files of every format that must raise nothing. `SourceIssueTests` covers the rules with logs taken from FFmpeg, and `SourceEndTests` the containers.
 
