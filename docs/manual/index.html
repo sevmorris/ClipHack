@@ -660,7 +660,7 @@ Mamdani_on_Jeffries.m4a
         <li>
           <div>
             <strong>High-Pass Filter + Phase Rotation</strong>
-            <span>High-pass filter at the selected cutoff (DC 20 Hz / 40 Hz / 80 Hz) removes low-frequency content and DC offset. An allpass filter at 200 Hz corrects the phase shift introduced by the high-pass.</span>
+            <span>High-pass filter at the selected cutoff (DC 20 Hz / 40 Hz / 80 Hz) removes low-frequency content and DC offset. An allpass filter at 200 Hz corrects the phase shift introduced by the high-pass. Both can lift the peaks of a loud, limited clip past full scale, so this and every stage after it run in floating point, where those peaks don't clip.</span>
           </div>
         </li>
         <li>
