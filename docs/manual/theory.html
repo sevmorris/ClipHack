@@ -338,7 +338,7 @@
           <div class="chain-node">Limiter</div>
         </div>
       </div>
-      <p style="font-size:0.85rem;color:var(--muted);">Dashed border = optional stage. The high-pass filter and the brick-wall limiter always run; resampling runs only when the source is at another rate. Each stage up to Dynamic Leveling writes an intermediate 24-bit PCM WAV that the next stage reads fresh; loudness normalization's second pass and the limiter share the final pass. Output: 24-bit WAV at the configured sample rate.</p>
+      <p style="font-size:0.85rem;color:var(--muted);">Dashed border = optional stage. The high-pass filter and the brick-wall limiter always run; resampling runs only when the source is at another rate. Each stage up to Dynamic Leveling writes an intermediate 32-bit float WAV that the next stage reads fresh; loudness normalization's second pass and the limiter share the final pass. Output: 24-bit WAV at the configured sample rate.</p>
     </section>
 
     <!-- ORIGIN -->
@@ -374,7 +374,7 @@
       <p>A question that came up during ClipHack's development was whether to offer a 16-bit output option alongside 24-bit, on the theory that 16-bit might be "more compatible" with Zoom. The answer, after research, is that it makes no difference.</p>
       <p>Here's why: by the time your audio reaches the Opus encoder, it has already been converted to 32-bit float by Core Audio — regardless of the source bit depth. A 16-bit WAV and a 24-bit WAV are both converted to the same 32-bit float representation at the OS level. The 24-bit signal maps losslessly into 32-bit float (which has a 24-bit effective mantissa: 23 explicitly stored fraction bits plus 1 implicit leading bit); the 16-bit signal maps losslessly with the lower 8 bits zeroed. Zoom receives the same quality signal in both cases.</p>
       <p>More importantly: the Opus codec is lossy. Even at its highest supported bitrate (192 kbps stereo with High Fidelity Music Mode), Opus permanently discards audio information as part of the encoding process. The distortion introduced by Opus compression is orders of magnitude larger than any theoretical quality difference between 16-bit and 24-bit source material. Zoom itself only describes audio quality in terms of bitrate — there is no mention of bit depth anywhere in Zoom's audio documentation.</p>
-      <p>ClipHack outputs 24-bit WAV not because 24-bit matters to Zoom, but because 24-bit preserves full quality through the processing chain itself. All internal stages operate at 24-bit PCM; keeping the output at 24-bit means the file can be used elsewhere (in a DAW, in WaxOff, in any other tool) without any loss.</p>
+      <p>ClipHack outputs 24-bit WAV not because 24-bit matters to Zoom, but because it holds everything the processing chain produces. The chain itself runs in <a href="#ffmpeg">floating point</a>; writing the output at 24-bit means the file can be used elsewhere (in a DAW, in WaxOff, in any other tool) without any loss.</p>
 
       <h3>What actually matters for Zoom audio quality</h3>
       <p>If you care about how your clips sound through Zoom, these are the things worth paying attention to:</p>
@@ -390,7 +390,7 @@
     <section id="overview">
       <h2>Overview</h2>
       <p>ClipHack is a thin orchestration layer over FFmpeg. It builds filter chains, runs FFmpeg subprocesses, and manages temp files. There is no custom audio DSP in the app — all signal processing is done by FFmpeg's bundled filters.</p>
-      <p>The pipeline is strictly sequential. Resampling, channel extraction, the high-pass filter and Dynamic Leveling each write an intermediate WAV to a temp directory, which becomes the input for the next stage, so each gets a fresh 24-bit PCM buffer. The last FFmpeg run applies loudness normalization's gain and the limiter together and writes the output.</p>
+      <p>The pipeline is strictly sequential. Resampling, channel extraction, the high-pass filter and Dynamic Leveling each write an intermediate WAV to a temp directory, which becomes the input for the next stage, so each starts from a file that is already complete. The last FFmpeg run applies loudness normalization's gain and the limiter together and writes the output.</p>
     </section>
 
     <!-- LEVELING -->
@@ -520,7 +520,13 @@
     <!-- FFMPEG PIPELINE -->
     <section id="ffmpeg">
       <h2>FFmpeg Pipeline</h2>
-      <p>ClipHack bundles a full FFmpeg binary inside the app. Each processing stage runs FFmpeg as a subprocess, reading the output of the previous stage. Intermediate files are 24-bit PCM WAV to preserve full quality through the chain.</p>
+      <p>ClipHack bundles a full FFmpeg binary inside the app. Each processing stage runs FFmpeg as a subprocess, reading the output of the previous stage. Intermediate files are 32-bit float WAV; only the output is 24-bit.</p>
+
+      <h3>Why the chain runs in floating point</h3>
+      <p>The high-pass filter and the allpass shift the phase of the low frequencies. A loud, limited mix has its peaks held just under full scale, and once its low frequencies no longer line up as the limiter left them, the same audio, no louder, can have peaks several dB higher. They pass full scale, where an integer sample has no room for them and they are cut flat. A float sample has the room, so they survive until loudness normalization or the limiter brings them down.</p>
+      <p>FFmpeg does not do this by itself. It runs both filters in the sample format of the clip, which for a 16-bit or 24-bit file is integer, so ClipHack converts the audio to 64-bit float before them. It resamples in 32-bit float, where 64-bit takes over twice as long for no benefit. An ordinary voice recording has room to spare above its peaks, and comes out the same either way.</p>
+      <p>A file of three or more channels can need a remix on the way: FFmpeg gives a file of N channels its usual layout for N, so a 3.0, quad or 6.0 clip is rearranged. It scales that remix to stay under full scale for integer audio only, so ClipHack asks for the same scaling in float. Otherwise such a clip would come out 3 to 8 dB louder.</p>
+
       <p>A WAV header stores its sizes in 32 bits, so a plain WAV can't describe more than 4 GB, about 4 h 8 min of 24-bit stereo at 48 kHz. Past that size ClipHack writes RF64 (EBU Tech 3306), the same layout with 64-bit sizes. Every file reserves the header space for it, and a smaller one stays a plain WAV.</p>
 
       <h3>Finding a damaged source</h3>

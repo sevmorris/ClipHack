@@ -261,7 +261,7 @@ If the script stops before step 9, it removes the version change.
 
 ## Processing Pipeline
 
-ClipHack operates this sequence in 24-bit WAV format:
+ClipHack operates this sequence in floating point, thus a peak above full scale does not clip between the steps. The output is a 24-bit WAV file:
 1. **Resampling:** It changes the sample rate to 44.1 kHz or 48 kHz.
 2. **Channel management:** It extracts a mono signal or forces a stereo signal.
 3. **High-pass filter and phase rotation:** It always applies these functions.

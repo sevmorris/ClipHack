@@ -140,7 +140,7 @@ actor AudioProcessor {
         var sourceIssue: SourceIssue?
         var currentURL: URL = input
         if inputSampleRate != sr {
-            let midURL = work.appendingPathComponent("\(stem)_\(rateTag)24.wav")
+            let midURL = work.appendingPathComponent("\(stem)_\(rateTag).wav")
             sourceIssue = try await runStep(
                 from: currentURL, source: input, to: midURL, tools: tools,
                 options: ["-af", FFmpegFilters.aresample(to: sr), "-ar", "\(sr)"]
@@ -163,7 +163,7 @@ actor AudioProcessor {
         try Task.checkCancellation()
 
         let hpURL = work.appendingPathComponent("\(stem)_hp.wav")
-        let hpAf = "highpass=f=\(settings.hpfCutoff.rawValue),allpass=f=200:t=q:w=0.707"
+        let hpAf = "\(FFmpegFilters.floatInput),highpass=f=\(settings.hpfCutoff.rawValue),\(FFmpegFilters.phaseRotation)"
         sourceIssue = try await runStep(
             from: currentURL, source: input, to: hpURL, tools: tools,
             options: ["-af", hpAf, "-ar", "\(sr)", "-ac", "\(outputChannels)"]
@@ -246,7 +246,9 @@ actor AudioProcessor {
         return JobResult(id: id, input: input, output: resolvedURL, sourceChannel: sourceChannel, sourceIssue: sourceIssue)
     }
 
-    /// Runs one step of the chain, from `input` to a 24-bit WAV at `output`.
+    /// Runs one step of the chain, from `input` to a 32-bit float WAV at
+    /// `output`. Float, so that a peak past full scale reaches the gain or the
+    /// limiter whole instead of being cut off here. Only the output is 24-bit.
     ///
     /// The step whose input is the source itself is the only one whose log can
     /// say the source is damaged, so that one returns what it found, and throws
@@ -260,7 +262,8 @@ actor AudioProcessor {
         tools: FFmpegManager.Paths,
         options: [String]
     ) async throws -> SourceIssue? {
-        let encode = options + ["-c:a", "pcm_s24le"] + FFmpegFilters.wavMuxerOptions + [output.path]
+        let encode = options + FFmpegFilters.scaledRemix + ["-c:a", "pcm_f32le"]
+            + FFmpegFilters.wavMuxerOptions + [output.path]
         guard input == source else {
             try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
                 "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", input.path
@@ -272,8 +275,8 @@ actor AudioProcessor {
                 + ["-y", "-i", input.path, "-map", "0:a:0"] + encode)
         // FFmpeg exits 0 when it finds no audio to decode, and writes a WAV that
         // is only a header. Every later step would carry that through to a
-        // success. ffprobe gives no length for such a WAV in 24-bit, and one
-        // sample for one in float, so under a millisecond counts as nothing.
+        // success. ffprobe gives such a float WAV a length of one sample, so
+        // under a millisecond counts as nothing.
         guard let outputDuration = await FFmpegRunner.audioStreamDuration(ffprobe: tools.ffprobe, url: output),
               outputDuration >= 0.001 else {
             try Task.checkCancellation()

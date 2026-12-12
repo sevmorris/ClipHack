@@ -3,7 +3,11 @@ import Foundation
 enum DiskSpaceChecker {
     private static let tempHeadroomBytes: Int64 = 200 * 1024 * 1024
     private static let outputHeadroomBytes: Int64 = 100 * 1024 * 1024
-    private static let tempMultiplier: Int64 = 3
+    /// A job's intermediate files stay in the temporary folder until it ends. A
+    /// stereo clip has three at most: resampled, high-passed and leveled. (One
+    /// channel of it has a fourth, but all after the first are half the size.)
+    /// They are 32-bit float, 4/3 the size of a 24-bit clip, which makes four.
+    private static let tempMultiplier: Int64 = 4
 
     static func clipHackBatchBlockedReason(
         inputURLs: [URL],
