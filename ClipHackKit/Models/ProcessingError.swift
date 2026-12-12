@@ -32,6 +32,8 @@ enum ProcessingError: LocalizedError {
     case analysisError(String)
     /// ffprobe ran and the file has no audio stream it can read.
     case noAudioStream
+    /// The file has an audio stream, and FFmpeg read nothing from it.
+    case noAudioRead
     /// ffprobe itself could not run, so the file was never checked.
     case probeFailed(String)
 
@@ -51,6 +53,8 @@ enum ProcessingError: LocalizedError {
             return "Audio analysis failed: \(message)"
         case .noAudioStream:
             return "No audio stream found — file may be misnamed or unsupported."
+        case .noAudioRead:
+            return "No audio could be read from this file, so no output was written. It may be empty, or a recording that was never finished."
         case .probeFailed(let detail):
             return "The bundled ffprobe failed to run: \(detail). The file was not checked — update or reinstall ClipHack."
         }

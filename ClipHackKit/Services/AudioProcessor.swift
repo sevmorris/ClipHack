@@ -249,9 +249,10 @@ actor AudioProcessor {
     /// Runs one step of the chain, from `input` to a 24-bit WAV at `output`.
     ///
     /// The step whose input is the source itself is the only one whose log can
-    /// say the source is damaged, so that one returns what it found. It also
-    /// names the first audio stream, the one the probes read: left to itself
-    /// FFmpeg may pick another, whose length would be held to the wrong claim.
+    /// say the source is damaged, so that one returns what it found, and throws
+    /// when it read no audio at all. It also names the first audio stream, the
+    /// one the probes read: left to itself FFmpeg may pick another, whose length
+    /// would be held to the wrong claim.
     private func runStep(
         from input: URL,
         source: URL,
@@ -269,10 +270,18 @@ actor AudioProcessor {
         let readLog = try await FFmpegRunner.captureLog(exe: tools.ffmpeg, args:
             ["-nostdin", "-hide_banner"] + FFmpegRunner.readLogFlags
                 + ["-y", "-i", input.path, "-map", "0:a:0"] + encode)
+        // FFmpeg exits 0 when it finds no audio to decode, and writes a WAV that
+        // is only a header, which has no length. Every later step would carry
+        // that through to a success.
+        guard let outputDuration = await FFmpegRunner.audioStreamDuration(ffprobe: tools.ffprobe, url: output),
+              outputDuration > 0 else {
+            try Task.checkCancellation()
+            throw ProcessingError.noAudioRead
+        }
         return SourceIssue.assess(
             readLog: readLog,
             sourceDuration: await FFmpegRunner.audioStreamDuration(ffprobe: tools.ffprobe, url: input),
-            outputDuration: await FFmpegRunner.audioStreamDuration(ffprobe: tools.ffprobe, url: output),
+            outputDuration: outputDuration,
             endsEarly: SourceEnd.isCutShort(input)
         )
     }
