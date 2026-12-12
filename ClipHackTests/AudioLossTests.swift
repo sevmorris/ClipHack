@@ -156,6 +156,67 @@ final class AudioLossTests: XCTestCase {
         }
     }
 
+    /// A cut between two packets leaves FFmpeg nothing to remark on, and the
+    /// file claims only what is left. Only its header shows the loss.
+    func testAWAVCutBetweenTwoPacketsIsReported() async throws {
+        let out = try folder("out")
+        for (codec, packet) in [("pcm_s16le", 16_384), ("pcm_s24le", 24_576)] {
+            let whole = workDir.appendingPathComponent("whole-\(codec).wav")
+            try makeTone(whole, seconds: 10, codec: ["-c:a", codec])
+            let data = try Data(contentsOf: whole)
+            let audio = try XCTUnwrap(data.range(of: Data("data".utf8))).upperBound + 4
+            let cut = workDir.appendingPathComponent("cut-\(codec).wav")
+            try data.prefix(audio + 20 * packet).write(to: cut)
+            let log = try await FFmpegRunner.captureLog(exe: tools.ffmpeg, args:
+                ["-nostdin", "-hide_banner"] + FFmpegRunner.readLogFlags + ["-i", cut.path, "-f", "null", "-"])
+            XCTAssertFalse(log.contains("[error]") || log.contains("corrupt"), "\(codec) must be cut where FFmpeg can't tell: \(log)")
+
+            let batch = try await process([cut], into: out)
+            XCTAssertEqual(batch.successes.first?.sourceIssue, .audioMissing(seconds: nil), codec)
+        }
+    }
+
+    /// SoX, arecord and others leave a placeholder for the size when they write
+    /// to a pipe. The audio is all there.
+    func testACompleteWAVWithAPlaceholderSizeHasNoIssue() async throws {
+        let out = try folder("out")
+        let whole = workDir.appendingPathComponent("whole.wav")
+        try makeTone(whole, seconds: 3.1, codec: ["-c:a", "pcm_s16le"])
+        let data = try Data(contentsOf: whole)
+        let size = try XCTUnwrap(data.range(of: Data("data".utf8))).upperBound
+        for placeholder: UInt32 in [0x7FFF_F000, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFDB, 0xFFFF_FFFF] {
+            let name = String(placeholder, radix: 16)
+            var piped = data
+            piped.replaceSubrange(size..<(size + 4), with: withUnsafeBytes(of: placeholder.littleEndian) { Data($0) })
+            let input = workDir.appendingPathComponent("piped-\(name).wav")
+            try piped.write(to: input)
+            let batch = try await process([input], into: out)
+            let result = try XCTUnwrap(batch.successes.first, batch.failures.map(\.message).joined())
+            XCTAssertNil(result.sourceIssue, name)
+            let measured = try await length(result.output)
+            XCTAssertEqual(measured, 3.1, accuracy: 0.01, name)
+        }
+    }
+
+    /// Its audio ends before its picture, and the cut falls in what is left:
+    /// nothing a clip is made from is gone.
+    func testAVideoThatLostOnlyPictureHasNoIssue() async throws {
+        let whole = workDir.appendingPathComponent("whole.mp4")
+        try IntegrationFFmpeg.run(ffmpeg: tools.ffmpeg, args: [
+            "-nostdin", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "testsrc2=d=10:s=320x180:r=25", "-f", "lavfi", "-i", "sine=f=300:d=4:r=48000",
+            "-c:v", "mpeg4", "-b:v", "1M", "-c:a", "aac", "-movflags", "+faststart", whole.path,
+        ])
+        let data = try Data(contentsOf: whole)
+        let cut = workDir.appendingPathComponent("cut.mp4")
+        try data.prefix(data.count * 9 / 10).write(to: cut)
+        let batch = try await process([cut], into: try folder("out"))
+        let result = try XCTUnwrap(batch.successes.first, batch.failures.map(\.message).joined())
+        XCTAssertNil(result.sourceIssue)
+        let measured = try await length(result.output)
+        XCTAssertEqual(measured, 4, accuracy: 0.05)
+    }
+
     /// 20,000 bytes zeroed in the middle, as a bad sector or a lost block
     /// leaves them. PCM has no way to show it, so only coded formats are here.
     func testAFileWithADamagedMiddleIsReported() async throws {
@@ -189,6 +250,9 @@ final class AudioLossTests: XCTestCase {
             ("a.aac", ["-c:a", "aac", "-f", "adts"]),
             ("noxing.mp3", ["-c:a", "libmp3lame", "-q:a", "4", "-write_xing", "0"]),
             ("alac.m4a", ["-c:a", "alac"]),
+            ("float.wav", ["-c:a", "pcm_f32le"]),
+            ("rf64.wav", ["-c:a", "pcm_s24le", "-rf64", "always"]),
+            ("wave64.wav", ["-c:a", "pcm_s16le", "-f", "w64"]),
         ]
         for (file, codec) in healthy {
             let input = workDir.appendingPathComponent("healthy-\(file)")

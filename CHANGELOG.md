@@ -4,6 +4,19 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+The new check for damaged and cut-short clips missed some cut WAVs, and named some files that had lost nothing.
+
+**Fixed**
+- **Some WAVs that were cut short still passed as whole**, and with Trash Originals on the original went to the Trash. It depended on where the cut fell, and could happen at any bit depth. ClipHack now reads the size of the audio from the file's own header.
+- **A complete WAV from a streaming recorder was reported as cut short.** Tools such as SoX and `arecord` leave a placeholder where the size goes when they write to a pipe, and the check took it for a real one.
+- **A video that had lost only picture was reported as cut short.** When the end of an MP4 or MOV is missing but all its audio is there, there is no notice now. One that has lost audio is still reported.
+
+**Documentation**
+- The theory page explains how the end of a WAV is checked, and why an ordinary MP4 is held to its length instead.
+
+**Developer**
+- `SourceEnd` reads the chunk sizes of WAV, RF64, RIFX and Wave64 files, and replaces the rule that looked for FFmpeg's "corrupt input packet" line. Its MP4 rule applies only to fragmented files. These are WaxOn/WaxOff's rules, with RF64 and RIFX added, since the log rule caught those.
+
 ## [1.36.1] — 2026-12-11
 
 Four ways a batch could lose audio, or process the wrong audio, and still report success are fixed. WaxOn/WaxOff had the first three too.
