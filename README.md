@@ -24,6 +24,7 @@ ClipHack is an internal tool. It prepares third-party audio clips (for example: 
 * **Signal chain:** The processing settings are in a row of cards along the bottom of the window, in the order that the tool applies them.
 * **Playback and comparison:** You can play a file from its waveform. After processing, you can switch between the source and the output at the same moment, at the same loudness.
 * **Zoom:** You can zoom the waveform in until you see each sample.
+* **Spectrogram:** You can show the frequencies in a file over time in place of the waveform. It zooms, plays and switches between the source and the output as the waveform does.
 * **Download from URL:** You can paste or drop a web link into the application. The tool downloads the audio into the file list. It uses the included yt-dlp software.
 * **Sessions:** The tool always works in the newest episode folder of your show. Downloads and processed audio go to that episode's `clips` folder. A temporary session sends them to the Desktop, or to a folder you choose for that session.
 * **The cut in the file name:** You can record the part of a clip that you want, for example `1:13 to :55`. The tool puts it in the file name and in the episode's notes file.
@@ -126,6 +127,7 @@ Select a file to play it. A line on the waveform shows the position.
 * **Pinch, or Command and scroll:** Zoom the waveform in or out at the pointer. A two-finger double tap zooms in, or shows all of the file again.
 * **Command + =, Command + − and Command + 0:** **Zoom In**, **Zoom Out** and **Show Whole File**, in the **View** menu.
 * **Swipe, or the scroll wheel:** When the waveform is zoomed, move along the file. You can also drag the box in the small view of the file below the waveform.
+* **Command + 1 and Command + 2:** **Waveform** and **Spectrogram**, in the **View** menu. The spectrogram shows the frequencies in the file over time, one lane for each channel. Low frequencies are at the bottom, and bright colours are loud. Put the pointer on it to see the frequency and the level.
 
 **Match Loudness** is on by default. It plays the louder file at the level of the quieter file, so you hear what the processing did, not a change in level. It never makes a file louder. If the output is one channel of the source, **SOURCE** plays only that channel.
 

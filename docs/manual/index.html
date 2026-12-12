@@ -487,6 +487,12 @@
         <li>When zoomed, a <strong>two-finger swipe</strong> or a mouse's scroll wheel moves along the file.</li>
       </ul>
       <p>A zoomed waveform has a time ruler under it, and under that a small view of the whole file with a box round the part on show: drag the box, or click elsewhere in the small view, to move. While playing, the view follows the playhead a page at a time, turning when it reaches the edge. Pan or zoom away from it while it plays and the view stays where you put it until the playhead comes back into view. The source and the output share the zoom, so switching keeps your place.</p>
+
+      <h3 id="spectrogram">Spectrogram</h3>
+      <p>The panel can show a spectrogram in place of the waveform. In the View menu, choose <strong>Spectrogram</strong> (⌘2). To go back, choose <strong>Waveform</strong> (⌘1). ClipHack keeps your choice after you restart it.</p>
+      <p>A spectrogram shows the frequencies in the file over time. Time goes from left to right, as on the waveform. Frequency goes from bottom to top, from 20 Hz to half the sample rate, on a log scale: each octave has the same height. The scale on the left gives the frequency in Hz and kHz. The colour shows the level of each frequency: black is −120 dBFS or less, then purple, red and orange, and pale yellow is 0 dBFS. The legend in the bottom-right corner shows the scale. A stereo file shows a lane for each channel, L above R.</p>
+      <p>The spectrogram shows problems that the waveform does not show: mains hum at 50 or 60 Hz and its harmonics, as horizontal lines; a whine at one frequency; hiss across the high frequencies; and the bandwidth of a clip. A phone call, a low-bit-rate stream or an old MP3 stops at a frequency, with black above it. Press <strong>S</strong> after processing to see what the processing changed, for example the low frequencies that the high pass removed.</p>
+      <p>When you put the pointer on the spectrogram, the readout gives the time, the frequency and the level at that point. Click the spectrogram to move the playback position there. Zoom, the time ruler, the playback line and <strong>S</strong> work as on the waveform. The small view of the whole file below a zoomed spectrogram still shows the waveform. When you zoom in, ClipHack reads the part of the file in view to show more detail, which fills in a moment after you zoom. See <a href="theory.html#spectrogram">The spectrogram</a> in the Theory of Operation.</p>
     </section>
 
     <!-- DOWNLOADS -->
