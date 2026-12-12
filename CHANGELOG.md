@@ -17,7 +17,7 @@ The new check for damaged and cut-short clips missed some cut WAVs and files wit
 
 **Developer**
 - `SourceEnd` reads the chunk sizes of WAV, RF64, RIFX and Wave64 files, and replaces the rule that looked for FFmpeg's "corrupt input packet" line. Its MP4 rule applies only to fragmented files. These are WaxOn/WaxOff's rules, with RF64 and RIFX added, since the log rule caught those.
-- `AudioProcessor.runStep` throws `noAudioRead` when the WAV made from the source has no length. FFmpeg's `-ignore_length` can read such an RF64, but it takes any chunk after the audio for sound, so ClipHack doesn't use it.
+- `AudioProcessor.runStep` throws `noAudioRead` when the WAV made from the source is under a millisecond long. FFmpeg's `-ignore_length` can read such an RF64, but it takes any chunk after the audio for sound, so ClipHack doesn't use it.
 
 ## [1.36.1] — 2026-12-11
 

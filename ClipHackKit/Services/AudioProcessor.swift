@@ -271,10 +271,11 @@ actor AudioProcessor {
             ["-nostdin", "-hide_banner"] + FFmpegRunner.readLogFlags
                 + ["-y", "-i", input.path, "-map", "0:a:0"] + encode)
         // FFmpeg exits 0 when it finds no audio to decode, and writes a WAV that
-        // is only a header, which has no length. Every later step would carry
-        // that through to a success.
+        // is only a header. Every later step would carry that through to a
+        // success. ffprobe gives no length for such a WAV in 24-bit, and one
+        // sample for one in float, so under a millisecond counts as nothing.
         guard let outputDuration = await FFmpegRunner.audioStreamDuration(ffprobe: tools.ffprobe, url: output),
-              outputDuration > 0 else {
+              outputDuration >= 0.001 else {
             try Task.checkCancellation()
             throw ProcessingError.noAudioRead
         }

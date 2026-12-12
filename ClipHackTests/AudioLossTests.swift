@@ -231,6 +231,20 @@ final class AudioLossTests: XCTestCase {
         }
     }
 
+    /// Silence is audio: it must not be taken for a file that gave none.
+    func testASilentFileStillSucceeds() async throws {
+        let input = workDir.appendingPathComponent("silent.wav")
+        try IntegrationFFmpeg.run(ffmpeg: tools.ffmpeg, args: [
+            "-nostdin", "-loglevel", "error", "-y",
+            "-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo", "-t", "2", "-c:a", "pcm_s24le", input.path,
+        ])
+        let batch = try await process([input], into: try folder("out"))
+        let result = try XCTUnwrap(batch.successes.first, batch.failures.map(\.message).joined())
+        XCTAssertNil(result.sourceIssue)
+        let measured = try await length(result.output)
+        XCTAssertEqual(measured, 2, accuracy: 0.01)
+    }
+
     /// Its audio ends before its picture, and the cut falls in what is left:
     /// nothing a clip is made from is gone.
     func testAVideoThatLostOnlyPictureHasNoIssue() async throws {
