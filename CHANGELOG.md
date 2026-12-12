@@ -4,6 +4,8 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.36.1] — 2026-12-11
+
 Four ways a batch could lose audio, or process the wrong audio, and still report success are fixed. WaxOn/WaxOff had the first three too.
 
 **Fixed**
