@@ -412,7 +412,7 @@
 
       <h3>Mirror-padding boundary fix</h3>
       <p>A technical limitation of <code>dynaudnorm</code> is its behavior at the start and end of a file. Because the Gaussian smoothing window is symmetric, it expects audio data before the start and after the end. Without this data, the gain calculation "ramps up" at the start and "ramps down" at the end, causing an audible volume dip.</p>
-      <p>ClipHack solves this using <strong>mirror padding</strong>. Before processing, it prepends a reversed copy of the first 16 seconds of the file and appends a reversed copy of the last 16 seconds. <code>dynaudnorm</code> runs over this padded stream, seeing consistent audio levels at the boundaries. The padding is then precisely trimmed off, resulting in an output file with perfect boundary gain and matching original duration.</p>
+      <p>ClipHack solves this using <strong>mirror padding</strong>. Before processing, it prepends a reversed copy of the first 16 seconds of the file and appends a reversed copy of the last 16 seconds. <code>dynaudnorm</code> runs over this padded stream, seeing consistent audio levels at the boundaries. The padding is then precisely trimmed off, resulting in an output file with perfect boundary gain and matching original duration. The length used for the trim is measured from the high-pass stage's WAV, not read from the source: a raw AAC file, or an MP3 with no Xing header, carries no length, and FFmpeg's estimate from its bitrate can be wrong by half.</p>
     </section>
 
     <!-- LOUDNORM -->
@@ -521,6 +521,15 @@
     <section id="ffmpeg">
       <h2>FFmpeg Pipeline</h2>
       <p>ClipHack bundles a full FFmpeg binary inside the app. Each processing stage runs FFmpeg as a subprocess, reading the output of the previous stage. Intermediate files are 24-bit PCM WAV to preserve full quality through the chain.</p>
+      <p>A WAV header stores its sizes in 32 bits, so a plain WAV can't describe more than 4 GB, about 4 h 8 min of 24-bit stereo at 48 kHz. Past that size ClipHack writes RF64 (EBU Tech 3306), the same layout with 64-bit sizes. Every file reserves the header space for it, and a smaller one stays a plain WAV.</p>
+
+      <h3>Finding a damaged source</h3>
+      <p>FFmpeg skips what it can't decode, stops where a cut file stops, and reports success either way. So the first stage, the only one that reads the source, is checked three ways:</p>
+      <ul>
+        <li><strong>Length:</strong> the WAV it wrote is measured against the length the source's audio stream claims. This catches a cut MP3, about which FFmpeg reports no error, and a stream with a lost fragment. A length FFmpeg only estimated from the bitrate counts only when there were errors too.</li>
+        <li><strong>The log:</strong> errors from the decoder or the file reader. They don't prove a loss, since an MP3 with junk after its last frame prints them, so ClipHack says only that some audio may be damaged.</li>
+        <li><strong>The container:</strong> a cut Ogg, Opus or CAF file, or a cut fragmented MP4, claims only the audio that is left, so its length agrees. But it stops inside a page, chunk or box that says it is longer, and a cut WMA is smaller than its own header says. A file cut exactly between two pages or fragments can't be told from a whole one.</li>
+      </ul>
 
       <h3>Why separate subprocesses?</h3>
       <p>The alternative would be a single FFmpeg invocation with a long filter chain. This is technically possible, but:</p>

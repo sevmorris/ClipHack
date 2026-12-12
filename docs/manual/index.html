@@ -784,7 +784,7 @@ Mamdani_on_Jeffries.m4a
           <tr>
             <td>Trash Originals</td>
             <td>on</td>
-            <td>Moves each source file to the Trash once its processed output is written. The output is checked on disk first, and a file that fails to process is always kept. A volume with no Trash, such as a network share, keeps its originals, and ClipHack says which. Recover anything you want back from the Trash. <strong>SOURCE</strong> still plays a trashed original, until the Trash is emptied.</td>
+            <td>Moves each source file to the Trash once its processed output is written. The output is checked on disk first, and a file that fails to process, or <a href="#damaged">may be damaged</a>, is always kept. A volume with no Trash, such as a network share, keeps its originals, and ClipHack says which. Recover anything you want back from the Trash. <strong>SOURCE</strong> still plays a trashed original, until the Trash is emptied.</td>
           </tr>
         </tbody>
       </table>
@@ -826,11 +826,15 @@ Mamdani_on_Jeffries.m4a
       <h4>Examples</h4>
       <pre><code>clip-44kclipped-1dB.wav
 clip-48knorm-clipped-3dB.wav</code></pre>
-      <p>An output never overwrites a file already there: the new one takes a <code>(1)</code> name. Two clips in one batch that would get the same output name are told apart by a short tag in the second one's name.</p>
+      <p>An output never overwrites a file already there: the new one takes a <code>(1)</code> name. Two clips in one batch that would get the same output name are told apart by a short tag in the second one's name. Names that differ only in capital letters, such as <code>Interview</code> and <code>interview</code>, count as the same name.</p>
 
       <h3>The uncut copy</h3>
       <p>Each processed clip is also copied, uncut, into an <code>orig</code> folder beside it, under the same name, so a cut that goes wrong can be redone from the copy. A copy already there is never overwritten; the new one takes a <code>(1)</code> name. The show's clip skill takes only the files lying directly in <code>clips/</code>, so it never processes a copy; when it files a clip, it renames the clip's copy to match, keeping the cut in brackets — <code>13 - TRUMP - know more about inflation [1.13 to .55].wav</code>. The week's prep clears the copies out with the episode. A temporary session keeps no copies.</p>
       <p>A folder dropped onto the window adds everything in it but an <code>orig</code> folder's copies. Drop the <code>orig</code> folder itself to add one back.</p>
+
+      <h3 id="damaged">Damaged files</h3>
+      <p>A clip can be damaged or cut short, for example by an incomplete copy or a download that lost a piece. ClipHack processes the audio it can read, then compares the output with what the source says it holds. If audio is missing, or FFmpeg reported errors while reading the file, a notice names the file when the batch is done and says how much is missing when that can be measured. Its original stays where it is, even with <a href="#settings">Trash Originals</a> on. Compare the two before you use the output, and download the clip again if you can.</p>
+      <p>Some harmless files are named too: an MP3 with stray data in it makes FFmpeg report errors, and its output may be fine. And some damage can't be found. A raw <code>.aac</code> file, and an MP3 that doesn't store its length, say nothing about how long they should be, and in a WAV or AIFF a damaged stretch reads as ordinary samples.</p>
     </section>
 
     <!-- FORMATS -->
@@ -838,7 +842,7 @@ clip-48knorm-clipped-3dB.wav</code></pre>
       <h2>Supported Formats</h2>
       <p>ClipHack bundles FFmpeg and accepts any format it can decode:</p>
       <p>WAV, AIFF, AIF, MP3, FLAC, M4A, OGG, Opus, CAF, WMA, AAC, MP4, MOV</p>
-      <p>All output is 24-bit WAV at the configured sample rate.</p>
+      <p>All output is 24-bit WAV at the configured sample rate. An output over 4 GB, about 4 hours of stereo at 48 kHz, is written as RF64, the version of WAV for large files. Its name still ends in <code>.wav</code>.</p>
 
       <div class="callout">
         <strong>No Installation Required</strong>

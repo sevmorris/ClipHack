@@ -10,6 +10,14 @@ enum ClipHackFilename {
         return "\(s)dB"
     }
 
+    /// A key that is equal for two paths a Mac volume may hold as one file.
+    /// APFS ignores case by default, so `Interview.wav` and `interview.wav` in
+    /// one folder are the same file. On a case-sensitive volume this only adds
+    /// a tag that was not needed, or keeps an original.
+    nonisolated static func fileKey(_ url: URL) -> String {
+        url.standardizedFileURL.path.folding(options: .caseInsensitive, locale: nil)
+    }
+
     /// Returns `url` unchanged if free, otherwise appends ` (1)`, ` (2)`, …
     nonisolated static func uniqueOutputURL(_ url: URL, fm: FileManager = .default) -> URL {
         guard fm.fileExists(atPath: url.path) else { return url }

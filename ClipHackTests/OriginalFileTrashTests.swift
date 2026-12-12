@@ -90,6 +90,14 @@ final class OriginalFileTrashTests: XCTestCase {
         XCTAssertTrue(result.trashed.isEmpty)
     }
 
+    /// APFS ignores case by default, so these are one file there.
+    func testTreatsAnOutputThatDiffersOnlyInCaseAsTheSameFile() {
+        let shouted = URL(fileURLWithPath: "/tmp/clips/TAKE.wav")
+        let result = run(original: original, output: shouted, existing: [original.path, shouted.path])
+        XCTAssertEqual(result.refusal, .outputIsOriginal)
+        XCTAssertTrue(result.trashed.isEmpty)
+    }
+
     func testSurfacesVolumeRefusalAsTrashFailed() {
         let error = NSError(
             domain: NSCocoaErrorDomain,

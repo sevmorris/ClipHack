@@ -1159,9 +1159,12 @@ final class ContentViewModel {
                     await NotificationService.showCompletionNotification(fileCount: batch.successes.count)
                 }
 
-                // The audio came out fine in every one of these cases, so they ride
-                // along with whatever the run already had to say.
+                // Every one of these files has its output, so they ride along
+                // with whatever the run already had to say.
                 var notices: [String] = []
+                if let damaged = Self.damagedSourcesNotice(for: batch.successes) {
+                    notices.append(damaged)
+                }
                 if !copyFailures.isEmpty {
                     notices.append("Processed, but these have no uncut copy in \(ProcessedBackup.folderName):\n"
                         + copyFailures.joined(separator: "\n"))
@@ -1207,8 +1210,24 @@ final class ContentViewModel {
         }
     }
 
+    /// Names each processed clip whose source may be damaged, and what is wrong
+    /// with it; nil when there is none. An output made from one can be missing
+    /// audio, and nothing else about it shows that.
+    static func damagedSourcesNotice(for successes: [JobResult]) -> String? {
+        let lines = successes.compactMap { result in
+            result.sourceIssue.map { "\(result.input.lastPathComponent) — \($0.explanation)" }
+        }
+        guard !lines.isEmpty else { return nil }
+        return "Processed, but these files may be damaged. Compare each output with its original, which ClipHack left in place:\n"
+            + lines.joined(separator: "\n")
+    }
+
     /// Moves each successfully processed source file to the Trash and marks its row,
     /// noting where the Trash put it so the source can still be played.
+    ///
+    /// A source that may be damaged stays where it is: its output can be missing
+    /// audio, and the original is the only other copy. `damagedSourcesNotice`
+    /// says so.
     ///
     /// Returns one line per source it declined to trash. Those are notices, not
     /// failures: the output is already written, so the run succeeded either way.
@@ -1219,7 +1238,7 @@ final class ContentViewModel {
         }
     ) -> [String] {
         var refusals: [String] = []
-        for result in successes {
+        for result in successes where result.sourceIssue == nil {
             guard let index = files.firstIndex(where: { $0.id == result.id }) else { continue }
             switch trash(result.input, result.output) {
             case .success(let trashedURL):
