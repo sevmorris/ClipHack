@@ -18,15 +18,12 @@ final class FFmpegRunnerTests: XCTestCase {
         XCTAssertEqual(dict?["target_offset"], "4.50")
     }
 
-    func testLoudnormMeasurementsAreFiniteRejectsInf() {
-        let json = [
-            "input_i": "-inf",
-            "input_tp": "-1.2",
-            "input_lra": "5.0",
-            "input_thresh": "-33.0",
-            "target_offset": "4.5"
-        ]
-        XCTAssertFalse(FFmpegRunner.loudnormMeasurementsAreFinite(json))
+    func testLoudnessMeasurementReadsTheClipAndRejectsInf() {
+        let measured = LoudnessMeasurement(json: ["input_i": "-23.50", "input_tp": "-1.20"])
+        XCTAssertEqual(measured?.loudness, -23.5)
+        XCTAssertEqual(measured?.truePeak, -1.2)
+        XCTAssertNil(LoudnessMeasurement(json: ["input_i": "-inf", "input_tp": "-1.2"]), "silence has no loudness to bring up")
+        XCTAssertNil(LoudnessMeasurement(json: ["input_tp": "-1.2"]))
     }
 
     /// /etc/hosts exists but is not an executable binary, so process.run() throws

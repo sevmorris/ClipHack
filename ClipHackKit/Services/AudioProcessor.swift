@@ -115,7 +115,6 @@ actor AudioProcessor {
         let sr = settings.sampleRate.rawValue
         let rateTag = sr == 44100 ? "44k" : "48k"
         let stem = input.deletingPathExtension().lastPathComponent
-        let limitAmp = FFmpegFilters.limiterCeilingAmplitude(dBFS: settings.limitDb)
         let limitTag = ClipHackFilename.formatDbTag(settings.limitDb)
         let normTag = settings.loudnormEnabled ? "norm-" : ""
         let outDir = OutputDirectory.clipHackOutputDirectory(for: input, settings: settings)
@@ -192,34 +191,33 @@ actor AudioProcessor {
             try Task.checkCancellation()
         }
 
-        var loudnormFilter: String? = nil
+        // `loudnorm` is only the meter here. Its own normalization treats
+        // `linear=true` as a request: when the gain would put a peak past the
+        // ceiling, or the loudness range is wide, it changes the level from
+        // moment to moment instead. So the one gain is applied below, and the
+        // limiter takes the peaks.
+        var finalFilters: [String] = []
         if settings.loudnormEnabled {
-            let target = settings.loudnormTarget
-            let tp = settings.limitDb
-            let analyzeAf = "loudnorm=I=\(target):TP=\(tp):LRA=20:print_format=json"
-            let analysisOutput = try await FFmpegRunner.capture(exe: tools.ffmpeg, args: [
+            let log = try await FFmpegRunner.capture(exe: tools.ffmpeg, args: [
                 "-nostdin", "-hide_banner",
-                "-i", currentURL.path, "-af", analyzeAf,
+                "-i", currentURL.path, "-af", "loudnorm=print_format=json",
                 "-f", "null", "/dev/null"
             ])
-            guard let lnDict = FFmpegRunner.parseLoudnormJSON(from: analysisOutput) else {
+            guard let json = FFmpegRunner.parseLoudnormJSON(from: log) else {
                 throw ProcessingError.ffmpegFailed(code: -1, message: "Could not parse loudnorm analysis output")
             }
-
-            if FFmpegRunner.loudnormMeasurementsAreFinite(lnDict),
-               let inputI = lnDict["input_i"],
-               let inputTP = lnDict["input_tp"],
-               let inputLRA = lnDict["input_lra"],
-               let inputThresh = lnDict["input_thresh"],
-               let targetOffset = lnDict["target_offset"] {
-                loudnormFilter = "loudnorm=I=\(target):TP=\(tp):LRA=20:measured_I=\(inputI):measured_TP=\(inputTP):measured_LRA=\(inputLRA):measured_thresh=\(inputThresh):offset=\(targetOffset):linear=true"
+            // A silent clip, or one under 400 ms, has no loudness and keeps its level.
+            if let measured = LoudnessMeasurement(json: json) {
+                let gain = settings.loudnormTarget - measured.loudness
+                finalFilters.append(FFmpegFilters.gain(dB: gain))
+                if measured.truePeak + gain > settings.limitDb {
+                    finalFilters.append(FFmpegFilters.oversampledLimiter(dBFS: settings.limitDb, sampleRate: sr))
+                }
             }
         }
+        finalFilters.append(FFmpegFilters.limiter(dBFS: settings.limitDb))
 
         try Task.checkCancellation()
-
-        let limiterAf = "alimiter=limit=\(limitAmp):attack=5:release=50:level=disabled:latency=1"
-        let step2Af = loudnormFilter.map { "\($0),\(limiterAf)" } ?? limiterAf
 
         if fm.fileExists(atPath: tmpURL.path) {
             try? fm.removeItem(at: tmpURL)
@@ -227,7 +225,7 @@ actor AudioProcessor {
 
         try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
             "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-            "-i", currentURL.path, "-af", step2Af,
+            "-i", currentURL.path, "-af", finalFilters.joined(separator: ","),
             "-map_metadata", "0",
             "-c:a", "pcm_s24le", "-ar", "\(sr)", "-ac", "\(outputChannels)"
         ] + FFmpegFilters.wavMuxerOptions + ["-f", "wav", tmpURL.path])
