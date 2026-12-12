@@ -10,7 +10,7 @@ final class SourceIssueTests: XCTestCase {
     [aist#0:0/mp3 @ 0x766db80380] [dec:mp3float @ 0x766d828140] [error] Error submitting packet to decoder: Invalid data found when processing input
     """
     private let estimated = "[in#0/mp3 @ 0x7c5980] [warning] Estimating duration from bitrate, this may be inaccurate"
-    private let truncatedWAV = """
+    private let partialLastPacket = """
     [in#0/wav @ 0x7a5b020600] [warning] Packet corrupt (stream = 0, dts = NOPTS).
     [in#0/wav @ 0x7a5b020600] [warning] Estimating duration from bitrate, this may be inaccurate
     [in#0/wav @ 0x7a5b020600] [warning] corrupt input packet in stream 0
@@ -53,13 +53,9 @@ final class SourceIssueTests: XCTestCase {
         }
     }
 
-    func testATruncatedWAVIsCaughtThoughItsLengthAgrees() {
-        XCTAssertEqual(assess(truncatedWAV, 30, 30), .audioMissing(seconds: nil))
-    }
-
-    /// What a recorder that lost power leaves: a blank size, and all the audio.
-    func testAWAVWithABlankSizeIsNotTruncated() {
-        XCTAssertNil(assess("[in#0 @ 0x1] [warning] Ignoring maximum wav data size, file may be invalid\n" + truncatedWAV, 60, 60))
+    /// FFmpeg says this of a complete WAV with a placeholder size as well.
+    func testAPartialLastPacketAloneIsNotACut() {
+        XCTAssertNil(assess(partialLastPacket, 60, 60))
     }
 
     /// FFmpeg reads a cut Opus file with no complaint, at the length it has.
@@ -110,6 +106,8 @@ final class SourceEndTests: XCTestCase {
         }
     }
 
+    private func little(_ value: UInt64, _ count: Int) -> [UInt8] { big(value, count).reversed() }
+
     private func text(_ string: String) -> [UInt8] { Array(string.utf8) }
 
     private func zeros(_ count: Int) -> [UInt8] { [UInt8](repeating: 0, count: count) }
@@ -137,6 +135,85 @@ final class SourceEndTests: XCTestCase {
         XCTAssertTrue(try isCut(Array(long.dropLast(5))))
     }
 
+    /// `claims` is the data chunk's size field, and 1,000 bytes follow it.
+    private func wav(claims: UInt64, before: [UInt8] = [], after: [UInt8] = []) -> [UInt8] {
+        join(text("RIFF"), little(1036, 4), text("WAVEfmt "), little(16, 4), zeros(16),
+             before, text("data"), little(claims, 4), zeros(1000), after)
+    }
+
+    func testAWAVIsCutWhenItsDataChunkIsLongerThanTheFile() throws {
+        XCTAssertFalse(try isCut(wav(claims: 1000)))
+        XCTAssertTrue(try isCut(wav(claims: 1002)))
+        XCTAssertTrue(try isCut(wav(claims: 3_000_000_000)), "most of a 3 GB recording is gone")
+    }
+
+    /// Nothing, SoX, the largest signed size, arecord, and the largest size
+    /// with and without its header taken off.
+    func testAPlaceholderSizeIsNotACut() throws {
+        for size: UInt64 in [0, 0x7FFF_F000, 0x7FFF_FFFF, 0x8000_0000, 0xFFFF_FFDB, 0xFFFF_FFFF] {
+            XCTAssertFalse(try isCut(wav(claims: size)), String(size, radix: 16))
+        }
+    }
+
+    func testChunksAroundAWAVsAudioDoNotMatter() throws {
+        let odd = join(text("note"), little(3, 4), zeros(4))
+        XCTAssertFalse(try isCut(wav(claims: 1000, before: odd)))
+        XCTAssertTrue(try isCut(wav(claims: 1002, before: odd)), "an odd chunk has a pad byte after it")
+        let cutList = join(text("LIST"), little(500, 4), zeros(20))
+        XCTAssertFalse(try isCut(wav(claims: 1000, after: cutList)), "a cut tag after the audio loses no audio")
+    }
+
+    /// What a WAV over 4 GB is, ClipHack's own among them.
+    func testAnRF64FileIsCutWhenItsLongSizeIsLongerThanTheFile() throws {
+        func rf64(_ form: String, claims: UInt64) -> [UInt8] {
+            join(text(form), little(0xFFFF_FFFF, 4), text("WAVEds64"), little(28, 4), zeros(8), little(claims, 8), zeros(12),
+                 text("fmt "), little(16, 4), zeros(16), text("data"), little(0xFFFF_FFFF, 4), zeros(1000))
+        }
+        for form in ["RF64", "BW64"] {
+            XCTAssertFalse(try isCut(rf64(form, claims: 1000)))
+            XCTAssertTrue(try isCut(rf64(form, claims: 1002)))
+            XCTAssertTrue(try isCut(rf64(form, claims: 5_000_000_000)))
+            XCTAssertFalse(try isCut(rf64(form, claims: 0)), "a recording that was never closed leaves the size blank")
+            XCTAssertFalse(try isCut(rf64(form, claims: .max)))
+        }
+    }
+
+    func testARIFXFileHasItsSizesTheOtherWayRound() throws {
+        func rifx(claims: UInt64) -> [UInt8] {
+            join(text("RIFX"), big(1036, 4), text("WAVEfmt "), big(16, 4), zeros(16), text("data"), big(claims, 4), zeros(1000))
+        }
+        XCTAssertFalse(try isCut(rifx(claims: 1000)))
+        XCTAssertTrue(try isCut(rifx(claims: 1002)))
+    }
+
+    /// 42 bytes of format, then 6 to reach the next multiple of 8.
+    private func wave64(claims: UInt64, before: [UInt8] = []) -> [UInt8] {
+        let riffID: [UInt8] = [0x72, 0x69, 0x66, 0x66, 0x2E, 0x91, 0xCF, 0x11, 0xA5, 0xD6, 0x28, 0xDB, 0x04, 0xC1, 0x00, 0x00]
+        return join(riffID, zeros(24), text("fmt "), zeros(12), little(42, 8), zeros(24),
+                    before, text("data"), zeros(12), little(claims, 8), zeros(1000))
+    }
+
+    func testAWave64FileIsCutWhenItsDataChunkIsLongerThanTheFile() throws {
+        XCTAssertFalse(try isCut(wave64(claims: 1024)))
+        XCTAssertTrue(try isCut(wave64(claims: 1025)))
+        XCTAssertFalse(try isCut(wave64(claims: UInt64(Int64.max))), "what FFmpeg leaves when it writes to a pipe")
+        XCTAssertFalse(try isCut(wave64(claims: .max)))
+    }
+
+    /// A file of empty chunks is read only so far, or it would hold up a batch.
+    /// The audio after them is cut, so an answer of true means it was reached.
+    func testTheSearchForTheAudioEnds() throws {
+        func overAMillion(_ chunk: [UInt8]) -> [UInt8] {
+            var chunks = chunk
+            while chunks.count <= chunk.count * 1_000_000 { chunks += chunks }
+            return chunks
+        }
+        XCTAssertFalse(try isCut(wav(claims: 1002, before: overAMillion(zeros(8)))))
+        XCTAssertFalse(try isCut(wave64(claims: 1025, before: overAMillion(join(zeros(16), little(24, 8))))))
+        XCTAssertFalse(try isCut(join(text("caff"), zeros(4), overAMillion(zeros(12)), text("data"), big(1000, 8))))
+        XCTAssertFalse(try isCut(join(overAMillion(box("moof", 0)), big(1000, 4), text("mdat"))))
+    }
+
     private func caf(size: UInt64, audio: Int) -> [UInt8] {
         join(text("caff"), [0, 1, 0, 0], text("desc"), big(32, 8), zeros(32), text("data"), big(size, 8), zeros(audio))
     }
@@ -151,16 +228,23 @@ final class SourceEndTests: XCTestCase {
         join(big(UInt64(count + 8), 4), text(type), zeros(count))
     }
 
-    func testAnMP4IsCutWhenItsLastBoxIsLongerThanTheFile() throws {
-        let whole = join(box("ftyp", 20), box("moov", 100), box("moof", 50), box("mdat", 500))
+    func testAFragmentedMP4IsCutInsideItsLastFragment() throws {
+        let start = join(box("ftyp", 20), box("moov", 100))
+        let whole = join(start, box("moof", 50), box("mdat", 500))
         XCTAssertFalse(try isCut(whole))
         XCTAssertTrue(try isCut(Array(whole.dropLast(100))), "in the audio")
         XCTAssertTrue(try isCut(Array(whole.dropLast(530))), "in the fragment's index")
         XCTAssertFalse(try isCut(join(whole, text("some junk after the end"))), "junk reads as a box, but not as audio")
-        XCTAssertFalse(try isCut(join(box("ftyp", 20), big(0, 4), text("mdat"), [1, 2, 3])), "a size of 0 means to the end")
-        let long = join(big(1, 4), text("mdat"), big(516, 8), zeros(500))
-        XCTAssertFalse(try isCut(join(box("ftyp", 20), long)), "a 64-bit size")
-        XCTAssertTrue(try isCut(join(box("ftyp", 20), Array(long.dropLast(9)))))
+        XCTAssertFalse(try isCut(join(start, box("moof", 50), big(0, 4), text("mdat"), [1, 2, 3])), "a size of 0 means to the end")
+        let long = join(start, box("moof", 50), big(1, 4), text("mdat"), big(516, 8), zeros(500))
+        XCTAssertFalse(try isCut(long), "a 64-bit size")
+        XCTAssertTrue(try isCut(Array(long.dropLast(9))))
+    }
+
+    /// Its table gives the length of the audio, and a video can lose only its
+    /// last pictures.
+    func testAnOrdinaryMP4IsLeftToItsLength() throws {
+        XCTAssertFalse(try isCut(Array(join(box("ftyp", 20), box("moov", 100), box("mdat", 500)).dropLast(100))))
     }
 
     private func asf(claims size: UInt64, broadcast: Bool, total: Int) -> [UInt8] {

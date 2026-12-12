@@ -54,16 +54,9 @@ nonisolated enum SourceIssue: Equatable, Sendable {
             }
         }
 
-        // A truncated WAV claims only what is left of it, so its length agrees
-        // with the output. The last packet gives it away. A recorder that was
-        // streaming, or that lost power, leaves the size blank instead; FFmpeg
-        // says it ignores that size, and the audio is all there.
-        let wavEndsEarly = lines.contains {
-            $0.contains("corrupt input packet") && ($0.contains("/wav") || $0.contains("/w64"))
-        } && !readLog.contains("Ignoring maximum wav data size")
-        if endsEarly || wavEndsEarly {
-            return .audioMissing(seconds: nil)
-        }
+        // A cut WAV, Ogg or fragmented MP4 claims only what is left of it, so
+        // its length agrees with the output.
+        if endsEarly { return .audioMissing(seconds: nil) }
 
         return hasReadErrors ? .readErrors : nil
     }
