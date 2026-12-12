@@ -12,7 +12,11 @@ struct WaveformView: View {
     var viewport: WaveformViewport? = nil
     /// The file shown, read for its samples at the closest zoom.
     var url: URL? = nil
+    /// The short-term loudness of the file shown, which colours the waveform.
+    /// nil until the stats pass has measured it, and for a file under 3 s.
+    var loudness: LoudnessMap? = nil
 
+    @Environment(\.colorScheme) private var colorScheme
     /// The waveform or the spectrogram, from the View menu.
     @AppStorage(WaveformDisplay.storageKey, store: .app) private var display: WaveformDisplay = .waveform
     /// Samples read from the file for the closest zoom.
@@ -23,7 +27,7 @@ struct WaveformView: View {
     @State private var laneWidth: CGFloat = 0
 
     private let dbLevels: [Double] = [0, -1, -2, -3, -4, -5, -6, -12, -18, -24, -36, -48]
-    private static let fill = Gradient(colors: [.blue, .cyan])
+    private static let plainFill = Gradient(colors: [.blue, .cyan])
 
     var body: some View {
         Group {
@@ -116,8 +120,8 @@ struct WaveformView: View {
 
     /// The lanes with the playhead and hover over them, and the pinch and
     /// scroll that zoom them. With `spectrogram`, its lanes instead of the
-    /// waveform's, its legend, and its frequency and level in the hover
-    /// readout.
+    /// waveform's, its legend rather than the loudness colours', and its
+    /// frequency and level in the hover readout.
     private func lanes(data: WaveformData, stereo: Bool, window: TimeWindow, spectrogram: Spectrogram?) -> some View {
         let shownStretch = spectrogram.flatMap { fittingStretch($0, window: window) }
         return Group {
@@ -129,13 +133,18 @@ struct WaveformView: View {
         }
         .overlay {
             WaveformOverlay(
+                map: loudness,
                 playback: playback,
                 window: window,
                 spectrogram: spectrogram.map { SpectrogramProbe(spectrogram: $0, stretch: shownStretch) }
             )
         }
         .overlay(alignment: .bottomTrailing) {
-            if spectrogram != nil { SpectrogramLegend().padding(4) }
+            if spectrogram != nil {
+                SpectrogramLegend().padding(4)
+            } else if loudness != nil {
+                LoudnessLegend().padding(4)
+            }
         }
         .background {
             if let viewport, data.detail != nil {
@@ -165,19 +174,20 @@ struct WaveformView: View {
     }
 
     private func waveformLanes(data: WaveformData, stereo: Bool, window: TimeWindow) -> some View {
-        Group {
+        let fill = waveformFill(window: window)
+        return Group {
             if stereo {
                 VStack(spacing: 1) {
-                    channelView(data: data, channel: 0, label: "L", window: window)
+                    channelView(data: data, channel: 0, label: "L", fill: fill, window: window)
                     Rectangle()
                         .fill(Color.primary.opacity(0.12))
                         .frame(height: 1)
-                    channelView(data: data, channel: 1, label: "R", window: window)
+                    channelView(data: data, channel: 1, label: "R", fill: fill, window: window)
                 }
             } else {
                 ZStack {
                     dbGridLines
-                    WaveformLane(data: data, channel: 0, window: window, samples: samples, fill: Self.fill)
+                    WaveformLane(data: data, channel: 0, window: window, samples: samples, fill: fill)
                 }
             }
         }
@@ -248,10 +258,35 @@ struct WaveformView: View {
         return SampleRequest(url: url, start: start, count: 2 * frames + 2 * grid)
     }
 
-    private func channelView(data: WaveformData, channel: Int, label: String, window: TimeWindow) -> some View {
+    /// The loudness colours, when short-term loudness is known: one gradient
+    /// stop per bucket in view, at that bucket's middle, and the colour at
+    /// each edge. Otherwise (a file under 3 s) the plain blue-to-cyan
+    /// gradient.
+    private func waveformFill(window: TimeWindow) -> Gradient {
+        guard let map = loudness, map.shortTerm.count > 1, map.bucketSeconds > 0, window.span > 0 else {
+            return Self.plainFill
+        }
+        let n = map.shortTerm.count
+        func color(_ i: Int) -> Color {
+            LoudnessColorScale.color(relativeLU: map.relative(min(n - 1, max(0, i))), scheme: colorScheme)
+        }
+        let first = max(0, Int((window.start / map.bucketSeconds - 0.5).rounded(.up)))
+        let last = min(n - 1, Int((window.end / map.bucketSeconds - 0.5).rounded(.down)))
+        var stops = [Gradient.Stop(color: color(Int(window.start / map.bucketSeconds)), location: 0)]
+        if first <= last {
+            for i in first...last {
+                let location = ((Double(i) + 0.5) * map.bucketSeconds - window.start) / window.span
+                stops.append(Gradient.Stop(color: color(i), location: CGFloat(min(max(location, 0), 1))))
+            }
+        }
+        stops.append(Gradient.Stop(color: color(Int(window.end / map.bucketSeconds)), location: 1))
+        return Gradient(stops: stops)
+    }
+
+    private func channelView(data: WaveformData, channel: Int, label: String, fill: Gradient, window: TimeWindow) -> some View {
         ZStack(alignment: .topLeading) {
             dbGridLines
-            WaveformLane(data: data, channel: channel, window: window, samples: samples, fill: Self.fill)
+            WaveformLane(data: data, channel: channel, window: window, samples: samples, fill: fill)
             Text(label)
                 .font(.system(size: 9, weight: .semibold, design: .monospaced))
                 .foregroundStyle(.secondary)
@@ -467,11 +502,13 @@ struct WaveformShape: Shape {
     }
 }
 
-/// Over the waveform: while the pointer hovers, a cursor line and the time
-/// under it, and over the spectrogram the frequency and level there too; the
-/// playhead; and a click to move it. Its own view, so hover and playhead
-/// updates don't redraw the waveform or the spectrogram's image.
+/// Over the waveform: a marker on the loudest stretch; while the pointer
+/// hovers, a cursor line with the time under it and the short-term loudness
+/// there, or over the spectrogram the frequency and level; the playhead; and
+/// a click to move it. Its own view, so hover and playhead updates don't
+/// redraw the waveform or the spectrogram's image.
 private struct WaveformOverlay: View {
+    let map: LoudnessMap?
     let playback: PlaybackController?
     let window: TimeWindow
     /// Reads the spectrogram under the pointer, when it shows in place of the
@@ -484,6 +521,9 @@ private struct WaveformOverlay: View {
             let w = geo.size.width
             let h = geo.size.height
             ZStack(alignment: .topLeading) {
+                // Clicks and hover on a layer of their own, under the marker.
+                // On the stack itself, the tap gesture would take in the ▼
+                // button, and a click anywhere would play the loudest stretch.
                 Color.clear
                     .contentShape(Rectangle())
                     .onContinuousHover { phase in
@@ -500,10 +540,17 @@ private struct WaveformOverlay: View {
                 if let playback {
                     Playhead(playback: playback, window: window, width: w, height: h, onSpectrogram: spectrogram != nil)
                 }
+                if let map, let hottest = map.hottestBucket, w > 0, window.span > 0 {
+                    let x = CGFloat(window.x(at: (Double(hottest) + 0.5) * map.bucketSeconds, width: Double(w)))
+                    if x >= 0, x <= w {
+                        loudestMarker(map).offset(x: x - 9)
+                    }
+                }
                 if let point = hover, w > 0, window.span > 0 {
                     let x = point.x
                     let time = window.time(atX: Double(x), width: Double(w))
-                    let level = spectrogram?.reading(time: time, y: Double(point.y), height: Double(h))
+                    let level = spectrogram.map { $0.reading(time: time, y: Double(point.y), height: Double(h)) }
+                        ?? map.map { loudness($0, at: time) }
                     let flip = x > w / 2
                     Rectangle()
                         .fill(spectrogram == nil ? Color.primary.opacity(0.45) : Color.white.opacity(0.6))
@@ -524,6 +571,57 @@ private struct WaveformOverlay: View {
             }
             .frame(width: w, height: h)
         }
+    }
+
+    /// ▼ over the loudest stretch: a button that plays it when playback is on
+    /// hand, a plain mark otherwise. White with a dark edge over the
+    /// spectrogram, as the playhead is.
+    @ViewBuilder
+    private func loudestMarker(_ map: LoudnessMap) -> some View {
+        let mark = Image(systemName: "arrowtriangle.down.fill")
+            .font(.system(size: 8))
+            .foregroundStyle(spectrogram == nil ? AnyShapeStyle(.primary.opacity(0.75)) : AnyShapeStyle(Color.white))
+            .shadow(color: spectrogram == nil ? .clear : .black.opacity(0.7), radius: 1)
+            .frame(width: 18, height: 12)
+            .contentShape(Rectangle())
+        if let playback {
+            Button { playback.play(from: map.loudestStart) } label: { mark }
+                .buttonStyle(.plain)
+                .help("The loudest stretch. Click to play it.")
+                .accessibilityLabel("Play the loudest stretch")
+        } else {
+            mark.accessibilityLabel("Loudest stretch")
+        }
+    }
+
+    /// The short-term loudness at `time`, and how far it is from the file's
+    /// integrated loudness.
+    private func loudness(_ map: LoudnessMap, at time: TimeInterval) -> String {
+        let bucket = min(map.shortTerm.count - 1, max(0, Int(time / map.bucketSeconds)))
+        let lufs = map.shortTerm[bucket]
+        // Pauses read −120 LUFS or so; below −70 there is nothing to measure.
+        return lufs > -70 ? String(format: "%.1f LUFS  %+.1f LU", lufs, map.relative(bucket)) : "silence"
+    }
+}
+
+/// What the waveform's colours mean.
+private struct LoudnessLegend: View {
+    @Environment(\.colorScheme) private var colorScheme
+
+    var body: some View {
+        HStack(spacing: 4) {
+            Text(String(format: "%+.0f", LoudnessColorScale.range.lowerBound))
+            Capsule()
+                .fill(LinearGradient(gradient: LoudnessColorScale.gradient(for: colorScheme), startPoint: .leading, endPoint: .trailing))
+                .frame(width: 56, height: 6)
+            Text(String(format: "%+.0f LU", LoudnessColorScale.range.upperBound))
+        }
+        .font(.system(size: 9, design: .monospaced))
+        .foregroundStyle(.secondary)
+        .padding(.horizontal, 6)
+        .padding(.vertical, 3)
+        .background(.regularMaterial, in: RoundedRectangle(cornerRadius: 4))
+        .help("Colour shows short-term loudness (3 s windows) against this file's integrated loudness. ▼ marks the loudest stretch.")
     }
 }
 

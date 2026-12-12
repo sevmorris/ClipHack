@@ -4,6 +4,20 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+The waveform now shows where a clip is loudest.
+
+**Added**
+- **The waveform is coloured by loudness**, as WaxOn/WaxOff's is. Its colour follows short-term loudness, measured over 3-second windows, against the file's own integrated loudness: blue for the quietest parts, through violet and magenta, to red in light mode or orange and yellow in dark mode for the loudest. The scale runs from 12 LU below the file's level to 6 LU above it, and a legend in the corner of the waveform shows it. Lightness changes with loudness as well as colour, so the order reads with colour-blind vision too. A clip shorter than 3 seconds keeps the plain blue waveform.
+- **A ▼ marks the loudest 3 seconds.** Click it to play them. It shows over the spectrogram too.
+- **The hover readout gives the loudness** at the pointer as well as the time: the short-term loudness in LUFS, and how far that is above or below the file's level.
+
+**Documentation**
+- The manual has a Loudness colours section under Playback and Zoom. The theory page explains how short-term loudness is measured and laid over the waveform, and which processing changes the colours. The in-app Help and the README describe the colours and the ▼.
+
+**Developer**
+- `LoudnessMap.swift` (`LoudnessMap` and `ShortTermLoudness`) and `LoudnessColorScale.swift` are ported from WaxOn/WaxOff. `AudioAnalyzer.analyze` builds the map from the K-weighted energy of the 100 ms steps it already makes `GatingBlocks` from, and `AudioStats.loudness` carries it, since ClipHack measures its stats and its waveform in separate passes. The series divides each window by its own frame count, because ClipHack's steps vary by a frame at rates such as 11025 Hz. `FileItem.displayedLoudness` gives the map of the file whose waveform is drawn, so the output's waveform never shows with the source's colours while its own stats are still being measured.
+- `LoudnessMapTests` cover the series, the map, the colour scale and the analyzer, and check every window of a stereo file against the short-term loudness FFmpeg's `ebur128` prints.
+
 ## [1.35.0] — 2026-12-11
 
 The waveform plays, and after processing it switches between the source and the output at the same moment, at matched loudness. It zooms down to single samples and can show a spectrogram, and the processing settings move into a signal chain along the bottom of the window. Loudness figures now agree with FFmpeg's `ebur128` and other BS.1770 meters, so stereo files read about 3 dB higher than before, and processed clips no longer start 5 ms late.

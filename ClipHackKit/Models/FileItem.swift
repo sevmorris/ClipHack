@@ -20,6 +20,9 @@ struct AudioStats: Equatable, Sendable {
     /// the loudness of one channel of a source against the mono output made
     /// from it.
     let channelLUFS: [Double]?
+    /// Short-term loudness across the file, which colours its waveform. nil
+    /// for a file shorter than 3 s, or with nothing loud enough to measure.
+    let loudness: LoudnessMap?
 
     init(
         rms: Double,
@@ -27,7 +30,8 @@ struct AudioStats: Equatable, Sendable {
         crest: Double,
         lufs: Double,
         noiseFloor: Double? = nil,
-        channelLUFS: [Double]? = nil
+        channelLUFS: [Double]? = nil,
+        loudness: LoudnessMap? = nil
     ) {
         self.rms = rms
         self.peak = peak
@@ -35,6 +39,7 @@ struct AudioStats: Equatable, Sendable {
         self.lufs = lufs
         self.noiseFloor = noiseFloor
         self.channelLUFS = channelLUFS
+        self.loudness = loudness
     }
 
     var hasHighNoiseFloor: Bool {
@@ -140,6 +145,14 @@ struct FileItem: Identifiable, Equatable {
 
     var displayedStats: AudioStats? {
         isShowingOutput ? (outputStats ?? stats) : stats
+    }
+
+    /// The short-term loudness that colours the waveform shown: the source's
+    /// while the source's waveform is drawn, and the output's once its own
+    /// is. nil until that file has been measured, rather than the other
+    /// file's, whose figures the hover readout would give as this one's.
+    var displayedLoudness: LoudnessMap? {
+        isShowingOutput && outputWaveform != nil ? outputStats?.loudness : stats?.loudness
     }
 
     var displayedFileInfo: FileInfo? {

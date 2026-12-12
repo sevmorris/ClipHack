@@ -427,7 +427,7 @@
       <p>A clip with a cut shows it under its file name — see <a href="#cut-in-name">The cut in the file name</a>. A clip that overrides the settings panel's channel handling carries a badge beside its name — see <a href="#channels">Per-Clip Output Channels</a>.</p>
 
       <h3>Waveform (center)</h3>
-      <p>Shows the selected file's waveform. Stereo files display both channels stacked with L on top. The amplitude axis is calibrated in dBFS, and the waveform keeps the sign of the audio: it draws each moment's lowest and highest sample, so a clipped stretch shows on the rail it hit. After processing, the waveform switches to show the output file.</p>
+      <p>Shows the selected file's waveform. Stereo files display both channels stacked with L on top. The amplitude axis is calibrated in dBFS, and the waveform keeps the sign of the audio: it draws each moment's lowest and highest sample, so a clipped stretch shows on the rail it hit. Its colour shows how loud each part is; see <a href="#loudness-colours">Loudness colours</a>. After processing, the waveform switches to show the output file.</p>
       <p>Above the waveform, the file's name and a format line (<code>WAV · 44.1 kHz · Mono · 24-bit · 0:57 · 1.1 Mbps</code>), then the playback row: the play button, the time, and after processing the <strong>SOURCE</strong> and <strong>OUTPUT</strong> tags and Match Loudness. See <a href="#playback">Playback and Zoom</a>.</p>
       <p>Below the waveform, the loudness stats for the side on show: RMS, PEAK, CREST, LUFS and FLOOR. They wrap onto a second row when the pane is too narrow for them. Drag the line between the file list and the waveform to widen either one.</p>
 
@@ -468,11 +468,17 @@
       <p>Select a file to play it. A line on the waveform shows the position.</p>
       <ul>
         <li><strong>Space</strong> starts or stops playback.</li>
-        <li><strong>Click the waveform</strong> to move playback to that point. The hover readout gives the time under the pointer.</li>
+        <li><strong>Click the waveform</strong> to move playback to that point. The hover readout gives the time under the pointer, and the loudness there.</li>
+        <li><strong>Click the ▼</strong> above the waveform to play from the loudest 3 seconds.</li>
         <li><strong>← and →</strong> move playback 5 seconds back or forward.</li>
         <li><strong>S</strong>, after processing, changes between the source and the output. Playback carries on from the same point, and the waveform, the stats and the format line follow. You can also click <strong>SOURCE</strong> or <strong>OUTPUT</strong>.</li>
       </ul>
       <p>Processing never trims a clip, so the source and the output share a timeline and switching lands on the same moment in each.</p>
+
+      <h3 id="loudness-colours">Loudness colours</h3>
+      <p>The colour of the waveform shows the short-term loudness of each part of the file, which is the loudness of 3 seconds of audio, compared with the integrated loudness of the whole file. The quietest parts are blue. The colour then changes through violet and magenta to red in light mode, or to orange and yellow in dark mode, for the loudest. In light mode the colour also gets darker as the loudness increases, and in dark mode it gets brighter. The scale runs from 12 LU below the file's integrated loudness to 6 LU above it, and the legend in the bottom-right corner shows it. Pauses are far quieter than that, so they are always blue.</p>
+      <p>The ▼ marks the loudest 3 seconds. Click it to hear them. Put the pointer on the waveform to see the time there, the short-term loudness in LUFS, and how far that is above or below the file's integrated loudness, in LU.</p>
+      <p>The colours compare a file with itself, so a quiet clip and a loud one both use the whole scale. After processing, press <strong>S</strong> to compare the source's colours with the output's: the more even the colours, the more even the level. A clip shorter than 3 seconds has no short-term loudness, so its waveform stays plain blue, with no legend and no ▼. See <a href="theory.html#short-term">Short-term loudness and the waveform's colours</a> in the Theory of Operation.</p>
 
       <h3 id="match-loudness">Match Loudness</h3>
       <p>On by default. It plays the louder of the source and the output at the level of the quieter one, so switching lets you hear what the processing did rather than a change in level. It never turns either one up. Its caption says which side it turned down and by how much, such as <code>source −6.2 dB</code>, or <em>already matched</em>. The setting is kept between launches.</p>
@@ -492,7 +498,7 @@
       <p>The panel can show a spectrogram in place of the waveform. In the View menu, choose <strong>Spectrogram</strong> (⌘2). To go back, choose <strong>Waveform</strong> (⌘1). ClipHack keeps your choice after you restart it.</p>
       <p>A spectrogram shows the frequencies in the file over time. Time goes from left to right, as on the waveform. Frequency goes from bottom to top, from 20 Hz to half the sample rate, on a log scale: each octave has the same height. The scale on the left gives the frequency in Hz and kHz. The colour shows the level of each frequency: black is −120 dBFS or less, then purple, red and orange, and pale yellow is 0 dBFS. The legend in the bottom-right corner shows the scale. A stereo file shows a lane for each channel, L above R.</p>
       <p>The spectrogram shows problems that the waveform does not show: mains hum at 50 or 60 Hz and its harmonics, as horizontal lines; a whine at one frequency; hiss across the high frequencies; and the bandwidth of a clip. A phone call, a low-bit-rate stream or an old MP3 stops at a frequency, with black above it. Press <strong>S</strong> after processing to see what the processing changed, for example the low frequencies that the high pass removed.</p>
-      <p>When you put the pointer on the spectrogram, the readout gives the time, the frequency and the level at that point. Click the spectrogram to move the playback position there. Zoom, the time ruler, the playback line and <strong>S</strong> work as on the waveform. The small view of the whole file below a zoomed spectrogram still shows the waveform. When you zoom in, ClipHack reads the part of the file in view to show more detail, which fills in a moment after you zoom. See <a href="theory.html#spectrogram">The spectrogram</a> in the Theory of Operation.</p>
+      <p>When you put the pointer on the spectrogram, the readout gives the time, the frequency and the level at that point. Click the spectrogram to move the playback position there. Zoom, the time ruler, the playback line, the ▼ and <strong>S</strong> work as on the waveform. The small view of the whole file below a zoomed spectrogram still shows the waveform. When you zoom in, ClipHack reads the part of the file in view to show more detail, which fills in a moment after you zoom. See <a href="theory.html#spectrogram">The spectrogram</a> in the Theory of Operation.</p>
     </section>
 
     <!-- DOWNLOADS -->

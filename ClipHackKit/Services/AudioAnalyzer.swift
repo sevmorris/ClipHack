@@ -100,6 +100,10 @@ enum AudioAnalyzer {
         var stepFrames = 0
         var stepsDone = 0
         var nextStepEnd = GatingBlocks.stepEnd(0, sampleRate: sr)
+        // The same steps, the channels summed, for the short-term loudness
+        // that colours the waveform (see `ShortTermLoudness`).
+        var stepEnergies = [Double]()
+        var stepFrameCounts = [Int]()
 
         // Noise floor: non-overlapping 400 ms blocks of the mono mix
         let blockFrames = max(1, Int(sr * 0.4))
@@ -155,6 +159,8 @@ enum AudioAnalyzer {
                 stepFrames += 1
                 if totalFrames + frame + 1 >= nextStepEnd {
                     gating.addStep(stepChannelSumSq, frames: stepFrames)
+                    stepEnergies.append(stepChannelSumSq.reduce(0, +))
+                    stepFrameCounts.append(stepFrames)
                     for ch in 0..<channels { stepChannelSumSq[ch] = 0 }
                     stepFrames = 0
                     stepsDone += 1
@@ -200,6 +206,15 @@ enum AudioAnalyzer {
             noiseFloor = nil
         }
 
+        let bucketFrames = max(1, totalFrames / ShortTermLoudness.bucketTarget)
+        let loudness = ShortTermLoudness.map(
+            series: ShortTermLoudness.series(stepEnergies: stepEnergies, stepFrames: stepFrameCounts),
+            bucketFrames: bucketFrames,
+            bucketCount: (totalFrames + bucketFrames - 1) / bucketFrames,
+            sampleRate: sr,
+            integrated: lufs
+        )
+
         return AudioStats(
             rms: rmsDb,
             peak: peakDb,
@@ -208,7 +223,8 @@ enum AudioAnalyzer {
             noiseFloor: noiseFloor,
             channelLUFS: gating.channelEnergies.isEmpty
                 ? nil
-                : gating.channelEnergies.map { computeGatedLUFS(blockMeanSqs: $0) }
+                : gating.channelEnergies.map { computeGatedLUFS(blockMeanSqs: $0) },
+            loudness: loudness
         )
     }
 
