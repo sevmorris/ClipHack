@@ -4,6 +4,8 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.37.0] — 2026-12-12
+
 Loudness Norm now applies one gain to the whole clip, every time. Before, it could change the level from moment to moment in a clip with sharp peaks or a very wide loudness range. Such a clip can sound different from the one 1.36.2 made.
 
 **Changed**
