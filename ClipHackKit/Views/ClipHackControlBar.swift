@@ -51,7 +51,7 @@ struct ClipHackControlBar: View {
                 SignalChainSwitchCell(
                     label: "LOUDNESS\nNORM",
                     caption: "Two-pass EBU R128",
-                    help: "Two-pass EBU R128 normalization to a target loudness. One fixed gain when that keeps true peaks under the ceiling; dynamic normalization when it would not.",
+                    help: "Two-pass EBU R128 normalization to a target loudness. One gain for the whole clip; the limiter takes care of the peaks.",
                     isOn: $viewModel.settings.loudnormEnabled
                 )
                 SignalChainKnobCell(

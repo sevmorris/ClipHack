@@ -672,7 +672,7 @@ Mamdani_on_Jeffries.m4a
         <li>
           <div>
             <strong>Loudness Norm <span class="tag">optional</span></strong>
-            <span>Two-pass EBU R128 loudness normalization. First pass measures integrated loudness; second pass applies one fixed gain to hit the target LUFS, provided that gain keeps true peaks under the ceiling. When it would push them over, FFmpeg normalizes dynamically instead. Runs before the limiter, in the same pass.</span>
+            <span>Two-pass EBU R128 loudness normalization. First pass measures integrated loudness; second pass applies one gain to the whole clip to bring it to the target LUFS. When that gain would push a peak over the ceiling, the limiter turns that peak down and leaves the rest alone. A clip that needs a lot of this can land under the target.</span>
           </div>
         </li>
         <li>
@@ -765,7 +765,7 @@ Mamdani_on_Jeffries.m4a
           <tr>
             <td>Loudness Norm</td>
             <td>on / off</td>
-            <td>Enables two-pass EBU R128 loudness normalization. One fixed gain when it keeps true peaks under the ceiling; otherwise FFmpeg normalizes dynamically. See <a href="theory.html#loudnorm">Theory of Operation</a>.</td>
+            <td>Enables two-pass EBU R128 loudness normalization. One gain for the whole clip, and the limiter takes care of the peaks. See <a href="theory.html#loudnorm">Theory of Operation</a>.</td>
           </tr>
           <tr>
             <td>Target</td>

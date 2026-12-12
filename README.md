@@ -19,7 +19,7 @@ ClipHack is an internal tool. It prepares third-party audio clips (for example: 
 
 * **High pass filter:** The filter has three fixed cutoffs: 20 Hz (DC block), 40 Hz, or 80 Hz. The filter operates with all-pass phase rotation. This is always active.
 * **Dynamic leveling:** The tool uses `dynaudnorm` for bidirectional leveling. This makes the audio level of different speakers consistent. It uses mirror padding to stop boundary artifacts.
-* **Loudness normalization:** The tool does a two-pass EBU R128 normalization. You set the target level (for example, -18 LUFS). The tool applies one fixed gain when that gain keeps the true peaks under the ceiling. If the gain would push them over, FFmpeg normalizes dynamically instead.
+* **Loudness normalization:** The tool does a two-pass EBU R128 normalization. You set the target level (for example, -18 LUFS). The tool applies one gain to the whole clip. If the gain pushes a peak over the ceiling, the limiter decreases only that peak. A clip with many such peaks can be quieter than the target.
 * **Peak control:** The tool applies a brick-wall limiter at the native sample rate, holding sample peaks at the ceiling you set (from -6 dB to -1 dB).
 * **Signal chain:** The processing settings are in a row of cards along the bottom of the window, in the order that the tool applies them.
 * **Playback and comparison:** You can play a file from its waveform. After processing, you can switch between the source and the output at the same moment, at the same loudness.
@@ -266,7 +266,7 @@ ClipHack operates this sequence in floating point, thus a peak above full scale 
 2. **Channel management:** It extracts a mono signal or forces a stereo signal.
 3. **High-pass filter and phase rotation:** It always applies these functions.
 4. **Dynamic leveling:** It can apply bidirectional compression (this is optional).
-5. **Loudness normalization:** It can apply one fixed gain, or dynamic normalization if the gain would push the true peaks over the ceiling (this is optional).
+5. **Loudness normalization:** It can apply one gain to the whole clip (this is optional).
 6. **Peak limiting:** It always applies this function.
 
 ---

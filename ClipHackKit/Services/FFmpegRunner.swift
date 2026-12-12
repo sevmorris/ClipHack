@@ -133,14 +133,6 @@ enum FFmpegRunner {
         return result.isEmpty ? nil : result
     }
 
-    nonisolated static func loudnormMeasurementsAreFinite(_ json: [String: String]) -> Bool {
-        let keys = ["input_i", "input_tp", "input_lra", "input_thresh", "target_offset"]
-        for key in keys {
-            guard let raw = json[key], let value = Double(raw), value.isFinite else { return false }
-        }
-        return true
-    }
-
     /// Watchdog ceiling for one ffmpeg invocation. ClipHack handles short clips,
     /// so a flat ceiling is adequate; a per-file proportional timeout would only
     /// matter for long-form input.
