@@ -4,6 +4,8 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.36.0] — 2026-12-11
+
 The waveform now shows where a clip is loudest.
 
 **Added**
