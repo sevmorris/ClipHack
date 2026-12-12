@@ -17,7 +17,10 @@ actor AudioProcessor {
     let settings: ClipHackSettings
     let onFileStarted: (@Sendable (UUID) -> Void)?
 
-    private var reservedOutputPaths: Set<String> = []
+    /// `ClipHackFilename.fileKey` of each output this batch has claimed, not its
+    /// path: names that differ only in case would otherwise both be handed out
+    /// for one file, and two jobs would write it at once.
+    private var reservedOutputs: Set<String> = []
 
     init(
         settings: ClipHackSettings,
@@ -38,7 +41,7 @@ actor AudioProcessor {
             return ClipHackBatchRunResult(successes: [], failures: [])
         }
 
-        reservedOutputPaths.removeAll(keepingCapacity: true)
+        reservedOutputs.removeAll(keepingCapacity: true)
 
         let tools = try await FFmpegManager.shared.ensureTools()
         let cores = ProcessInfo.processInfo.activeProcessorCount
@@ -132,14 +135,16 @@ actor AudioProcessor {
         let (inputSampleRate, channels) = try await probeStream(exe: tools.ffprobe, url: input)
         let outputChannels = stereoOutput ? max(2, channels) : 1
 
+        // Set by whichever step below comes first, since that one reads the
+        // source. The high pass always runs, so one of them does.
+        var sourceIssue: SourceIssue?
         var currentURL: URL = input
         if inputSampleRate != sr {
             let midURL = work.appendingPathComponent("\(stem)_\(rateTag)24.wav")
-            try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
-                "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-                "-i", currentURL.path, "-af", FFmpegFilters.aresample(to: sr),
-                "-c:a", "pcm_s24le", "-ar", "\(sr)", midURL.path
-            ])
+            sourceIssue = try await runStep(
+                from: currentURL, source: input, to: midURL, tools: tools,
+                options: ["-af", FFmpegFilters.aresample(to: sr), "-ar", "\(sr)"]
+            )
             currentURL = midURL
         }
 
@@ -148,11 +153,10 @@ actor AudioProcessor {
         if !stereoOutput && channels > 1 {
             let chanURL = work.appendingPathComponent("\(stem)_ch.wav")
             let pan = monoChannel == .left ? "pan=1c|c0=c0" : "pan=1c|c0=c1"
-            try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
-                "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-                "-i", currentURL.path, "-af", pan,
-                "-c:a", "pcm_s24le", "-ar", "\(sr)", "-ac", "1", chanURL.path
-            ])
+            sourceIssue = try await runStep(
+                from: currentURL, source: input, to: chanURL, tools: tools,
+                options: ["-af", pan, "-ar", "\(sr)", "-ac", "1"]
+            ) ?? sourceIssue
             currentURL = chanURL
         }
 
@@ -160,11 +164,10 @@ actor AudioProcessor {
 
         let hpURL = work.appendingPathComponent("\(stem)_hp.wav")
         let hpAf = "highpass=f=\(settings.hpfCutoff.rawValue),allpass=f=200:t=q:w=0.707"
-        try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
-            "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-            "-i", currentURL.path, "-af", hpAf,
-            "-c:a", "pcm_s24le", "-ar", "\(sr)", "-ac", "\(outputChannels)", hpURL.path
-        ])
+        sourceIssue = try await runStep(
+            from: currentURL, source: input, to: hpURL, tools: tools,
+            options: ["-af", hpAf, "-ar", "\(sr)", "-ac", "\(outputChannels)"]
+        ) ?? sourceIssue
         currentURL = hpURL
 
         try Task.checkCancellation()
@@ -172,22 +175,19 @@ actor AudioProcessor {
         if settings.dynamicLevelingEnabled {
             let dynLevelURL = work.appendingPathComponent("\(stem)_dynleveled.wav")
             let dynFilter = dynamicLevelingFilter(amount: settings.dynamicLevelingAmount)
-            if let duration = try? await getAudioDuration(exe: tools.ffprobe, url: currentURL) {
-                let filterComplex = mirrorPaddedFilter(duration: duration, leveler: dynFilter)
-                try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
-                    "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", currentURL.path,
-                    "-filter_complex", filterComplex,
-                    "-c:a", "pcm_s24le", "-ar", "\(sr)", "-ac", "\(outputChannels)", dynLevelURL.path
-                ])
+            // Measured on the high pass's WAV, never on the source: the trim
+            // below cuts to this length, and what a raw AAC or an MP3 with no
+            // Xing header claims is a guess that can be wrong by half.
+            let filter: [String]
+            if let duration = try? await getAudioDuration(exe: tools.ffprobe, url: hpURL) {
+                filter = ["-filter_complex", mirrorPaddedFilter(duration: duration, leveler: dynFilter)]
             } else {
-                try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
-                    "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
-                    "-i", currentURL.path,
-                    "-af", dynFilter,
-                    "-c:a", "pcm_s24le", "-ar", "\(sr)", "-ac", "\(outputChannels)", dynLevelURL.path
-                ])
+                filter = ["-af", dynFilter]
             }
+            _ = try await runStep(
+                from: hpURL, source: input, to: dynLevelURL, tools: tools,
+                options: filter + ["-ar", "\(sr)", "-ac", "\(outputChannels)"]
+            )
             currentURL = dynLevelURL
             try Task.checkCancellation()
         }
@@ -229,8 +229,8 @@ actor AudioProcessor {
             "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
             "-i", currentURL.path, "-af", step2Af,
             "-map_metadata", "0",
-            "-c:a", "pcm_s24le", "-ar", "\(sr)", "-ac", "\(outputChannels)", "-f", "wav", tmpURL.path
-        ])
+            "-c:a", "pcm_s24le", "-ar", "\(sr)", "-ac", "\(outputChannels)"
+        ] + FFmpegFilters.wavMuxerOptions + ["-f", "wav", tmpURL.path])
         guard let attrs = try? fm.attributesOfItem(atPath: tmpURL.path),
               let size = attrs[.size] as? NSNumber,
               size.intValue > 0 else {
@@ -243,7 +243,38 @@ actor AudioProcessor {
         // The same rule as the pan above: a mono output from a source of more
         // than one channel is that one channel.
         let sourceChannel = !stereoOutput && channels > 1 ? (monoChannel == .left ? 0 : 1) : nil
-        return JobResult(id: id, input: input, output: resolvedURL, sourceChannel: sourceChannel)
+        return JobResult(id: id, input: input, output: resolvedURL, sourceChannel: sourceChannel, sourceIssue: sourceIssue)
+    }
+
+    /// Runs one step of the chain, from `input` to a 24-bit WAV at `output`.
+    ///
+    /// The step whose input is the source itself is the only one whose log can
+    /// say the source is damaged, so that one returns what it found. It also
+    /// names the first audio stream, the one the probes read: left to itself
+    /// FFmpeg may pick another, whose length would be held to the wrong claim.
+    private func runStep(
+        from input: URL,
+        source: URL,
+        to output: URL,
+        tools: FFmpegManager.Paths,
+        options: [String]
+    ) async throws -> SourceIssue? {
+        let encode = options + ["-c:a", "pcm_s24le"] + FFmpegFilters.wavMuxerOptions + [output.path]
+        guard input == source else {
+            try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
+                "-nostdin", "-hide_banner", "-loglevel", "error", "-y", "-i", input.path
+            ] + encode)
+            return nil
+        }
+        let readLog = try await FFmpegRunner.captureLog(exe: tools.ffmpeg, args:
+            ["-nostdin", "-hide_banner"] + FFmpegRunner.readLogFlags
+                + ["-y", "-i", input.path, "-map", "0:a:0"] + encode)
+        return SourceIssue.assess(
+            readLog: readLog,
+            sourceDuration: await FFmpegRunner.audioStreamDuration(ffprobe: tools.ffprobe, url: input),
+            outputDuration: await FFmpegRunner.audioStreamDuration(ffprobe: tools.ffprobe, url: output),
+            endsEarly: SourceEnd.isCutShort(input)
+        )
     }
 
     private func allocateOutput(
@@ -258,19 +289,18 @@ actor AudioProcessor {
         let baseName = "\(stem)-\(suffix)"
         let baseURL = outDir.appendingPathComponent(baseName)
 
-        if !reservedOutputPaths.contains(baseURL.path) {
-            reservedOutputPaths.insert(baseURL.path)
+        if reservedOutputs.insert(ClipHackFilename.fileKey(baseURL)).inserted {
             return (baseURL, baseName)
         }
 
         let tag = Self.shortPathTag(for: input.path)
         var name = "\(stem)-\(tag)-\(suffix)"
         var url = outDir.appendingPathComponent(name)
-        if reservedOutputPaths.contains(url.path) {
+        if reservedOutputs.contains(ClipHackFilename.fileKey(url)) {
             name = "\(stem)-\(tag)-\(UUID().uuidString.prefix(4))-\(suffix)"
             url = outDir.appendingPathComponent(name)
         }
-        reservedOutputPaths.insert(url.path)
+        reservedOutputs.insert(ClipHackFilename.fileKey(url))
         return (url, name)
     }
 

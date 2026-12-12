@@ -119,6 +119,35 @@ final class ContentViewModelTrashTests: XCTestCase {
         XCTAssertFalse(vm.files[1].originalTrashed)
     }
 
+    /// The output of a damaged source can be missing audio, so the original is
+    /// the only copy of it.
+    func testKeepsAnOriginalThatMayBeDamaged() {
+        let damaged = FileItem(url: URL(fileURLWithPath: "/tmp/clips/cut.mp3"))
+        let suspect = FileItem(url: URL(fileURLWithPath: "/tmp/clips/errors.mp3"))
+        let good = FileItem(url: URL(fileURLWithPath: "/tmp/clips/good.wav"))
+        let vm = makeViewModel(files: [damaged, suspect, good])
+        let successes = [
+            JobResult(id: damaged.id, input: damaged.url, output: output, sourceIssue: .audioMissing(seconds: 30)),
+            JobResult(id: suspect.id, input: suspect.url, output: output, sourceIssue: .readErrors),
+            JobResult(id: good.id, input: good.url, output: output),
+        ]
+
+        var trashed: [URL] = []
+        _ = vm.trashOriginals(for: successes, trash: { original, _ in
+            trashed.append(original)
+            return .success(nil)
+        })
+
+        XCTAssertEqual(trashed, [good.url])
+        XCTAssertEqual(vm.files.map(\.originalTrashed), [false, false, true])
+
+        let notice = ContentViewModel.damagedSourcesNotice(for: successes) ?? ""
+        XCTAssertTrue(notice.contains("cut.mp3 — about 30 s"), notice)
+        XCTAssertTrue(notice.contains("errors.mp3 — FFmpeg reported errors"), notice)
+        XCTAssertFalse(notice.contains("good.wav"), notice)
+        XCTAssertNil(ContentViewModel.damagedSourcesNotice(for: [successes[2]]))
+    }
+
     func testIgnoresResultsWithNoMatchingRow() {
         let vm = makeViewModel(files: [])
 

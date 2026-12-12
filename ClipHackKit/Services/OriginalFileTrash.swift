@@ -43,10 +43,11 @@ nonisolated enum OriginalFileTrash {
         guard fileExists(original) else { return .failure(.originalMissing) }
 
         // Symlinks and /tmp-style aliases mean two different-looking URLs can name
-        // one file; compare resolved paths before destroying anything.
-        let originalPath = original.resolvingSymlinksInPath().standardizedFileURL.path
-        let outputPath = output.resolvingSymlinksInPath().standardizedFileURL.path
-        guard originalPath != outputPath else { return .failure(.outputIsOriginal) }
+        // one file, and so do two that differ only in case; compare resolved
+        // paths, without case, before destroying anything.
+        let originalKey = ClipHackFilename.fileKey(original.resolvingSymlinksInPath())
+        let outputKey = ClipHackFilename.fileKey(output.resolvingSymlinksInPath())
+        guard originalKey != outputKey else { return .failure(.outputIsOriginal) }
 
         guard fileExists(output), fileSize(output) > 0 else { return .failure(.outputNotUsable) }
 

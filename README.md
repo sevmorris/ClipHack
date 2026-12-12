@@ -170,7 +170,7 @@ To save your own preset, select **Save Current Settings…**. To delete one of y
 
 ## Trash Originals
 
-This setting is on by default. After the tool writes a processed file, it moves the source file to the Trash. Before it does this, it makes sure that the processed file is on the disk. If a file is not processed, the tool keeps the source file. If a disk has no Trash, for example a network disk, the tool keeps the source files and tells you. To get a file back, look in the Trash. **SOURCE** plays a source file from the Trash until you empty the Trash.
+This setting is on by default. After the tool writes a processed file, it moves the source file to the Trash. Before it does this, it makes sure that the processed file is on the disk. If a file is not processed, the tool keeps the source file. If a source file can be damaged or cut short, the tool also keeps it, and a notice tells you which file it is. If a disk has no Trash, for example a network disk, the tool keeps the source files and tells you. To get a file back, look in the Trash. **SOURCE** plays a source file from the Trash until you empty the Trash.
 
 ## Output Folder
 

@@ -75,7 +75,8 @@ public struct HelpView: View {
                         text("Example:")
                         code("clip-44kclipped-1dB.wav")
                     }
-                    text("An output never overwrites a file already there: the new one takes a (1) name.")
+                    text("An output never overwrites a file already there: the new one takes a (1) name. Two files in one batch whose names differ only in capital letters count as the same name, so the second gets a short tag.")
+                    text("If a source is damaged or cut short, its output has only the audio that could be read. A notice names the file when the batch is done, and its original is never moved to the Trash. Compare the two before you use the output.")
                     text("An uncut copy of each processed clip is also saved in an orig folder beside it, under the same name, so a cut can be redone from it. A copy already there is never overwritten; the new one takes a (1) name. The show's clip skill never processes a copy: when it files a clip, it renames the clip's copy to match, keeping the cut in brackets — 13 - TRUMP - know more about inflation [1.13 to .55].wav. A temporary session keeps no copies. Drop the orig folder itself onto the window to add a copy back; a folder dropped with an orig folder inside it adds everything but the copies.")
                 }
                 section("Processing Pipeline") {
@@ -102,7 +103,7 @@ public struct HelpView: View {
                     definition("Target", "Loudness normalization target in LUFS, from -35 to -14. -18 LUFS is a common podcast insertion target.")
                     definition("Limiter", "Brick-wall limiter ceiling, from -6 dB to -1 dB, applied to sample peaks. Always on: it sets the maximum peak level of the output.")
                     definition("Output", "The last card in the chain sums up what comes out: a 24-bit WAV at the panel's sample rate, in stereo or one named channel.")
-                    definition("Trash Originals", "On by default. Moves each source file to the Trash once its processed output is written — the output is checked on disk first, and a file that fails to process is always kept. Recover anything you want back from the Trash. Reusing the link of a downloaded clip whose audio has been trashed doesn't fetch it again on its own: ClipHack asks, and Download Again fetches it.")
+                    definition("Trash Originals", "On by default. Moves each source file to the Trash once its processed output is written — the output is checked on disk first, and a file that fails to process, or may be damaged, is always kept. Recover anything you want back from the Trash. Reusing the link of a downloaded clip whose audio has been trashed doesn't fetch it again on its own: ClipHack asks, and Download Again fetches it.")
                     definition("Output Directory", "Where processed files go. Following the newest episode points it at that episode's clips folder; with no show folder set, output goes beside the source file. Choose… sets another folder until the next episode arrives, and Reset goes back to beside the source. In a temporary session they change only that session's folder; see Sessions.")
                 }
                 section("Per-Clip Output Channels") {

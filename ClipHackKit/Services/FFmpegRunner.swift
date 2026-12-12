@@ -30,6 +30,55 @@ enum FFmpegRunner {
         return stderr
     }
 
+    /// The flags that go with `captureLog`: each stderr line tagged with its
+    /// level, down to warnings.
+    nonisolated static let readLogFlags = ["-loglevel", "level+warning"]
+
+    /// Run a command whose arguments ask for level tags (`readLogFlags`) and
+    /// return its stderr, so a caller can read what FFmpeg said about a run
+    /// that succeeded. Throws on non-zero exit, with only the error lines in
+    /// the message: it shows on the file's row.
+    static func captureLog(exe: String, args: [String]) async throws -> String {
+        let (exitCode, stderr) = try await FFmpegProcess.launch(
+            exe: exe, args: args, capture: .stderr, timeoutSeconds: processTimeoutSeconds
+        )
+        if exitCode != 0 {
+            let message = errorLines(fromTaggedLog: stderr)
+            throw ProcessingError.ffmpegFailed(
+                code: exitCode,
+                message: message.isEmpty ? "Exit code \(exitCode)" : message
+            )
+        }
+        return stderr
+    }
+
+    /// The error lines of a level-tagged log, without their tags. The whole
+    /// log when it has none, so a failure never loses its only explanation.
+    nonisolated static func errorLines(fromTaggedLog log: String) -> String {
+        let tags = ["[error] ", "[fatal] ", "[panic] "]
+        let errors = log.split(whereSeparator: \.isNewline).compactMap { line -> String? in
+            guard let tag = tags.first(where: { line.contains($0) }) else { return nil }
+            return line.replacingOccurrences(of: tag, with: "")
+        }
+        return errors.isEmpty ? log : errors.joined(separator: "\n")
+    }
+
+    /// The length in seconds of the first audio stream, or nil when the file
+    /// does not say or ffprobe fails. The stream's, not the container's: a
+    /// video can run on after its audio ends. For a WAV ClipHack has written it
+    /// is exact; for a source it is what the file claims, or an estimate.
+    static func audioStreamDuration(ffprobe: String, url: URL) async -> TimeInterval? {
+        guard let output = try? await captureStdout(exe: ffprobe, args: [
+            "-v", "error",
+            "-select_streams", "a:0",
+            "-show_entries", "stream=duration",
+            "-of", "default=noprint_wrappers=1:nokey=1",
+            url.path
+        ]), let seconds = Double(output.trimmingCharacters(in: .whitespacesAndNewlines)),
+              seconds.isFinite, seconds >= 0 else { return nil }
+        return seconds
+    }
+
     static func captureStdout(exe: String, args: [String]) async throws -> String {
         let (exitCode, stdout) = try await FFmpegProcess.launch(
             exe: exe, args: args, capture: .stdout, timeoutSeconds: processTimeoutSeconds

@@ -7,6 +7,9 @@ struct JobResult: Sendable {
     /// The channel of the input the output was made from, when it was made
     /// from one channel alone; nil when it kept every channel.
     var sourceChannel: Int? = nil
+    /// Set when the source may be damaged. The output is written all the same,
+    /// and the original is never moved to the Trash.
+    var sourceIssue: SourceIssue? = nil
 }
 
 struct ClipHackJobFailure: Sendable {
