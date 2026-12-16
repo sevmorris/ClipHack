@@ -4,6 +4,10 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.37.1] — 2026-12-16
+
+Downloads use the newest yt-dlp.
+
 **Changed**
 - **yt-dlp 2026.12.12.** The bundled downloader moves up from 2026.12.06. Its changes include several YouTube extraction fixes, clearer warnings for gated YouTube videos, a fix to format filtering on numeric values, and fragment downloads that now honor the downloader's options. A test download through ClipHack's own settings came out the same as before.
 
