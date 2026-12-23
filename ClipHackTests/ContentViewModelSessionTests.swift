@@ -88,6 +88,8 @@ final class ContentViewModelSessionTests: XCTestCase {
 
     func testAFolderOutsideASessionIsNamedByItself() {
         XCTAssertEqual(ContentViewModel.folderDisplayName("/Users/example/Music/Renders"), "Renders")
+        XCTAssertEqual(ContentViewModel.folderDisplayName("/Users/example/Show/HT_0381 2026-09-15/vm"),
+                       "HT_0381 2026-09-15/vm", "the Voicemail preset's folder names its episode too")
         XCTAssertEqual(ContentViewModel.folderDisplayName("/Users/example/Show/HT_0381 2026-09-15"),
                        "HT_0381 2026-09-15")
     }

@@ -650,14 +650,15 @@ final class ContentViewModel {
 
     /// A chosen folder as the Destination row and OUTPUT DIR name it.
     ///
-    /// Inside a session the leaf is always `clips`, which alone doesn't say
-    /// whose — and the episode's name alone reads as the episode folder — so
+    /// Inside a session the leaf is always `clips`, or `vm` for voicemails,
+    /// which alone doesn't say whose — and the episode's name alone reads as the episode folder — so
     /// the two are shown together: `HT_0382 2026-09-22/clips`. One rule for
     /// both rows, so a session that points both at one folder reads the same
     /// in each.
     static func folderDisplayName(_ path: String) -> String {
         let url = URL(fileURLWithPath: path)
-        guard url.lastPathComponent == ClipSessionStore.clipsSubfolder else {
+        let subfolders = [ClipSessionStore.clipsSubfolder, ClipSessionStore.voicemailSubfolder]
+        guard subfolders.contains(url.lastPathComponent) else {
             return url.lastPathComponent
         }
         return url.deletingLastPathComponent().lastPathComponent + "/" + url.lastPathComponent

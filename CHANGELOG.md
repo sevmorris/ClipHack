@@ -4,6 +4,9 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+**Fixed**
+- With the Voicemail preset selected, **Output Dir** names the episode as well as the folder, as in `HT_0398 2027-01-12/vm`. It showed only `vm`.
+
 ## [1.38.0] — 2026-12-23
 
 Clips can be cut in ClipHack, so a processed clip no longer has to go through another editor.
