@@ -4,6 +4,8 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.38.1] — 2026-12-23
+
 **Fixed**
 - With the Voicemail preset selected, **Output Dir** names the episode as well as the folder, as in `HT_0398 2027-01-12/vm`. It showed only `vm`.
 
