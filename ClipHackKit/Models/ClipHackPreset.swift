@@ -21,6 +21,9 @@ struct ClipHackPreset: Identifiable, Codable, Equatable {
     /// nothing to migrate.
     static let retiredNormalizeAndLimitID = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
 
+    /// The one preset that also says where output goes, so it is known by its id.
+    static let voicemailID = UUID(uuidString: "00000000-0000-0000-0000-000000000005")!
+
     static let builtIn: [ClipHackPreset] = [
         // Zoom / Loopback path: 48 kHz matches ZoomAudioDevice; −18 LUFS for live injection.
         ClipHackPreset(
@@ -64,6 +67,22 @@ struct ClipHackPreset: Identifiable, Codable, Equatable {
                 hpfCutoff: .dcBlock,
                 loudnormEnabled: false,
                 loudnormTarget: -18.0,
+                stereoOutput: false,
+                channel: .left,
+                outputDirectoryPath: nil
+            )
+        ),
+        // Listener voicemails, dropped in: mono at the show's own clip level.
+        // While it is selected, output goes to the episode's vm folder.
+        ClipHackPreset(
+            id: voicemailID,
+            name: "Voicemail",
+            settings: ClipHackSettings(
+                sampleRate: .s44100,
+                limitDb: -1.0,
+                hpfCutoff: .standard,
+                loudnormEnabled: true,
+                loudnormTarget: -24.0,
                 stereoOutput: false,
                 channel: .left,
                 outputDirectoryPath: nil

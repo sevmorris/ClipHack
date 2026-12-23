@@ -29,9 +29,11 @@ ClipHack is an internal tool. It prepares third-party audio clips (for example: 
 * **Download from URL:** You can paste or drop a web link into the application. The tool downloads the audio into the file list. It uses the included yt-dlp software.
 * **Sessions:** The tool always works in the newest episode folder of your show. Downloads and processed audio go to that episode's `clips` folder. A temporary session sends them to the Desktop, or to a folder you choose for that session.
 * **The cut in the file name:** You can record the part of a clip that you want, for example `1:13 to :55`. The tool puts it in the file name and in the episode's notes file.
+* **Two clocks:** The tool shows the time played and the time left, because a host can give a cut in either one.
+* **Cutting:** You can cut a processed clip in the tool and save it. You do not need a second audio editor.
 * **Uncut copies:** The tool saves an uncut copy of each processed clip in an `orig` folder, so you can make a cut again.
 * **Per-clip output channels:** One clip can be stereo, or take its left or right channel, while the rest of the batch follows the settings.
-* **Presets:** Three built-in presets, and presets that you save yourself.
+* **Presets:** Four built-in presets, and presets that you save yourself.
 * **Trash Originals:** After a file is processed, the tool moves the source file to the Trash. This is on by default.
 * **Updates:** The tool checks for new versions, and installs them itself.
 
@@ -105,13 +107,13 @@ The override lives in the file list for the current session. It is not written t
 
 You can drop a folder onto the window. The tool finds all the audio files in the folder and in the directories below it, but not in an `orig` folder (see below). Thus, you can drop one clip folder, or all the clip folders for a show. If you drop the same file two times, the tool does not add it two times.
 
-When the tool processes a clip, it also saves an uncut copy of the processed file in an `orig` folder next to it. The copy has the same name. Thus, if you must do a cut again, you can start from the copy. To add a copy to the list, drop the `orig` folder onto the window. The tool does not write over a copy that is already there. It gives the new copy a ` (1)` name. The show's clip skill does not process the copies. When it files a clip, it gives the clip's copy the same new name, and keeps the cut in brackets: `13 - TRUMP - know more about inflation [1.13 to .55].wav`. In a temporary session, the tool does not save copies.
+When the tool processes a clip, it also saves an uncut copy of the processed file in an `orig` folder next to it. The copy has the same name. Thus, if you must do a cut again, you can start from the copy. To add a copy to the list, drop the `orig` folder onto the window. The tool does not write over a copy that is already there. It gives the new copy a ` (1)` name. The show's clip skill does not process the copies. When it files a clip, it gives the clip's copy the same new name, and keeps the cut in brackets: `13 - TRUMP - know more about inflation [1.13 to .55].wav`. In a temporary session, and for voicemails, the tool saves a copy only when you cut the file.
 
 To rename a file in the list, do one of these steps:
 * Right-click the row and select **Rename…**.
 * Select the row and push **Return**.
 
-The tool renames the file on your disk. You can only change the name stem. The file extension does not change.
+The tool renames the file on your disk. You can only change the name stem. The file extension does not change. After a file is processed, the tool renames the processed file, not the original. A clip keeps the processing details at the end of its name, and its uncut copy gets the same name. A voicemail gets exactly the name that you type.
 
 To remove the selected rows from the list, push **Delete**. To remove all the rows, click **Clear** (Option + Command + Delete). The files stay on your disk. You can drag the rows into a different order.
 
@@ -134,6 +136,24 @@ The colour of the waveform shows the loudness of each part, compared with the lo
 * **Command + 1 and Command + 2:** **Waveform** and **Spectrogram**, in the **View** menu. The spectrogram shows the frequencies in the file over time, one lane for each channel. Low frequencies are at the bottom, and bright colours are loud. Put the pointer on it to see the frequency and the level.
 
 **Match Loudness** is on by default. It plays the louder file at the level of the quieter file, so you hear what the processing did, not a change in level. It never makes a file louder. If the output is one channel of the source, **SOURCE** plays only that channel.
+
+## Cut a Clip
+
+After you process a clip, two blue edges show on its waveform. The part between them is the part to keep. The tool dims the other parts. If the clip's name has a cut that the tool can read, the tool marks it for you.
+
+To mark the cut, do one of these steps:
+* Drag the edges.
+* Move the playhead, then push **I** for the start or **O** for the end. You can also click **Set Start** or **Set End**.
+* Click **Times…** and type the times that the host gave, for example `1:13 to :55`.
+
+Some hosts read the time left, and some read the time played. If you type two times, the tool can tell: when the first time is larger, it is a countdown. If you type one time, for example `:30 to end`, the tool reads it as a countdown. Click **Counting down** to read it the other way.
+
+To hear only the part to keep, click the play button below the waveform. Then save the cut:
+* **Save Cut:** The processed file keeps its name and holds only the marked part. The tool does not process the audio again. The uncut file stays in the `orig` folder.
+* **Save as New Clip:** The marked part becomes a separate file, with the cut in its name. The first file does not change. Use this when you want two parts of one clip.
+* **Undo Cut:** The uncut file comes back, and the cut stays marked so that you can adjust it. This is available while the clip is in the list.
+
+If you change the processed file in another application, the tool does not cut it.
 
 ## Sessions
 
@@ -160,11 +180,12 @@ The show folder usually holds other folders too, for example templates and share
 
 ## Presets
 
-The preset menu is next to the session menu. A preset sets all the processing settings at one time. It does not change the download folder or the output folder. These are the built-in presets:
+The preset menu is next to the session menu. A preset sets all the processing settings at one time. Only **Voicemail** changes where processed files go. These are the built-in presets:
 
 * **Zoom 48 kHz:** 48 kHz, an 80 Hz high pass, loudness normalization to -18 LUFS, and a -1 dB ceiling. Zoom's audio device operates at 48 kHz.
 * **Broadcast Conform:** The same settings at 44.1 kHz.
 * **Clean & Limit:** A DC block high pass and the limiter only.
+* **Voicemail:** 44.1 kHz mono, an 80 Hz high pass, loudness normalization to -24 LUFS, and a -1 dB ceiling. Drop the voicemails onto the window. While this preset is selected, processed files go to the `vm` folder of the newest episode. The tool does not make this folder: if it is not there, the tool tells you and does not process the files. Select another preset before you process clips. The tool does not keep the selection when you quit.
 
 To save your own preset, select **Save Current Settings…**. To delete one of your presets, select **Delete Preset**. You cannot delete the built-in presets.
 

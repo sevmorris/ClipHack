@@ -123,7 +123,7 @@ struct FileRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 4) {
             HStack(spacing: 6) {
-                Text(file.url.lastPathComponent)
+                Text(file.displayName)
                     .font(.body)
 
                 if file.hasHighNoiseFloor {

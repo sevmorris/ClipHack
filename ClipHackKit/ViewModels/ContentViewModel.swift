@@ -15,8 +15,18 @@ final class ContentViewModel {
         didSet { settings.save() }
     }
     var presetStore = ClipHackPresetStore()
+    /// The cut marked on each processed clip.
+    let cuts = CutEditor()
     var isProcessing = false {
-        didSet { BatchActivity.set(self, running: isProcessing || isDownloading) }
+        didSet { updateBatchActivity() }
+    }
+    /// Processed clips whose file is being cut or put back.
+    var savingCuts: Set<UUID> = [] {
+        didSet { updateBatchActivity() }
+    }
+
+    private func updateBatchActivity() {
+        BatchActivity.set(self, running: isProcessing || isDownloading || !savingCuts.isEmpty)
     }
     var alertMessage: String?
     var alertTitle: String = "Error"
@@ -284,8 +294,10 @@ final class ContentViewModel {
 
     /// Analysis and processing capture the file path when they start, so a
     /// rename mid-flight would pull the file out from under ffmpeg/ffprobe.
-    /// A trashed original has nothing left at `url` to rename.
+    /// Once a clip is processed it is the output that is renamed, so an original
+    /// in the Trash does not matter.
     func isRenamable(_ file: FileItem) -> Bool {
+        if file.isProcessed { return !savingCuts.contains(file.id) }
         if file.originalTrashed { return false }
         switch file.status {
         case .analyzing, .processing: return false
@@ -295,8 +307,20 @@ final class ContentViewModel {
 
     func beginRename(_ id: UUID) {
         guard let file = files.first(where: { $0.id == id }), isRenamable(file) else { return }
-        renameField = file.url.deletingPathExtension().lastPathComponent
+        renameField = file.outputURL.map {
+            ClipHackOutputNaming.split($0.deletingPathExtension().lastPathComponent).name
+        } ?? file.url.deletingPathExtension().lastPathComponent
         renameTargetID = id
+    }
+
+    /// What the rename alert says about the row being renamed.
+    var renameExplanation: String {
+        guard let file = files.first(where: { $0.id == renameTargetID }), file.isProcessed else {
+            return "Renames the file on disk. The extension is kept."
+        }
+        return file.isVoicemail
+            ? "Renames the processed voicemail on disk to exactly this. The extension is kept."
+            : "Renames the processed file on disk, and its uncut copy. The processing details at the end of the name are kept."
     }
 
     func cancelRename() {
@@ -369,7 +393,8 @@ final class ContentViewModel {
         guard let index = files.firstIndex(where: { $0.id == id }) else { return }
         let cut = rawCut.trimmingCharacters(in: .whitespacesAndNewlines)
         let oldName = files[index].url.lastPathComponent
-        let stem = files[index].url.deletingPathExtension().lastPathComponent
+        let current = (files[index].outputURL ?? files[index].url).deletingPathExtension().lastPathComponent
+        let stem = files[index].isProcessed ? ClipHackOutputNaming.split(current).name : current
         let newStem = ClipCutName.stem(ClipCutName.baseStem(stem, cut: files[index].cut ?? ""), cut: cut)
 
         let failure: String?
@@ -377,7 +402,7 @@ final class ContentViewModel {
         case .renamed:
             failure = nil
         case .notRenamable:
-            failure = "The cut goes in the clip's file name, which can't change while the clip is being analyzed or processed, or once it is in the Trash."
+            failure = "The cut goes in the clip's file name, which can't change while the clip is being analyzed or processed, or while a cut is being saved."
         case .invalidName:
             failure = "The cut leaves the clip with no usable file name."
         case .nameTaken:
@@ -394,8 +419,11 @@ final class ContentViewModel {
         // The name carries the cut now, so the row shows it even if the notes
         // can't be written.
         files[index].cut = cut.isEmpty ? nil : cut
+        cuts.clear(id)
+        markRecordedCut(id)
 
-        guard let notesFile = downloadNotesFile else { return }
+        // The notes are the episode's clips; a voicemail is not one.
+        guard !files[index].isVoicemail, !usesVoicemailPreset, let notesFile = downloadNotesFile else { return }
         let source = downloadedURLToFileID.first(where: { $0.value == id })?.key
         do {
             try SessionNotesFile.setCut(
@@ -411,14 +439,35 @@ final class ContentViewModel {
         }
     }
 
+    /// Marks the cut a processed clip already carries, from its times.
+    private func markRecordedCut(_ id: UUID) {
+        guard let file = files.first(where: { $0.id == id }), let cut = file.cut,
+              file.outputCut == nil, cuts.range(id) == nil,
+              let duration = file.outputFileInfo?.duration else { return }
+        cuts.set(times: cut, for: id, duration: duration)
+    }
+
     /// Renames the file on disk (stem only, extension preserved) and updates
     /// the row's URL. Computed row state (waveform, stats, notes) is untouched.
+    ///
+    /// A processed row renames its output. A clip keeps the processing details
+    /// on the end of the name, which tell the show's clip skill that it has
+    /// been processed, and its uncut copy takes the same name, which is how
+    /// the skill pairs the two. Nothing reads a voicemail's name but people,
+    /// so it becomes just what was typed.
     func renameFile(id: UUID, to rawName: String) -> RenameOutcome {
         guard let index = files.firstIndex(where: { $0.id == id }),
               isRenamable(files[index]) else { return .notRenamable }
-        guard let stem = YtDlpService.sanitizedStem(rawName) else { return .invalidName }
+        guard var stem = YtDlpService.sanitizedStem(rawName) else { return .invalidName }
 
-        let sourceURL = files[index].url
+        let output = files[index].outputURL
+        let sourceURL = output ?? files[index].url
+        if output != nil {
+            stem = ClipHackOutputNaming.split(stem).name
+            if !files[index].isVoicemail {
+                stem += ClipHackOutputNaming.split(sourceURL.deletingPathExtension().lastPathComponent).suffix
+            }
+        }
         var destURL = sourceURL.deletingLastPathComponent().appendingPathComponent(stem)
         let ext = sourceURL.pathExtension
         if !ext.isEmpty {
@@ -440,7 +489,22 @@ final class ContentViewModel {
             return .renameFailed(error.localizedDescription)
         }
 
-        files[index].url = destURL
+        guard output != nil else {
+            files[index].url = destURL
+            return .renamed
+        }
+        files[index].status = .processed(outputURL: destURL)
+        files[index].isNamedByOutput = true
+        if let copy = files[index].uncutURL {
+            let target = ClipHackFilename.uniqueOutputURL(
+                copy.deletingLastPathComponent().appendingPathComponent(destURL.lastPathComponent)
+            )
+            // Left under its old name if it can't be renamed: it is still the
+            // copy an undo goes back to.
+            if (try? FileManager.default.moveItem(at: copy, to: target)) != nil {
+                files[index].uncutURL = target
+            }
+        }
         return .renamed
     }
 
@@ -476,7 +540,7 @@ final class ContentViewModel {
 
     var isDownloadPopoverPresented = false
     var downloadState: DownloadState = .idle {
-        didSet { BatchActivity.set(self, running: isProcessing || isDownloading) }
+        didSet { updateBatchActivity() }
     }
 
     var isDownloading: Bool {
@@ -1027,12 +1091,28 @@ final class ContentViewModel {
         "ClipHack can't write to \"\(temporarySessionFolder.lastPathComponent)\". Grant access in System Settings ▸ Privacy & Security ▸ Files and Folders."
     }
 
+    /// The Voicemail preset is selected, so a run's output goes to the episode's
+    /// `vm` folder. Held only as the selection, which a relaunch clears: the
+    /// next episode's clips can't end up there because of last week's voicemails.
+    var usesVoicemailPreset: Bool {
+        presetStore.selectedPresetID == ClipHackPreset.voicemailID
+    }
+
+    /// Where the open episode keeps its voicemails; nil when there is no
+    /// episode, or prep made no `vm` folder in it.
+    var voicemailFolder: URL? {
+        currentSession.flatMap(ClipSessionStore.voicemailFolder)
+    }
+
     /// The settings a run processes with: the saved ones, with a temporary
-    /// session's folder standing in for the output folder. A copy, never saved.
+    /// session's folder, or the episode's `vm` folder for voicemails, standing
+    /// in for the output folder. A copy, never saved.
     var processingSettings: ClipHackSettings {
         var copy = settings
         if isTemporarySession {
             copy.outputDirectoryPath = temporarySessionFolder.path
+        } else if usesVoicemailPreset, let voicemailFolder {
+            copy.outputDirectoryPath = voicemailFolder.path
         }
         return copy
     }
@@ -1048,11 +1128,21 @@ final class ContentViewModel {
         }
         guard !processable.isEmpty else { return }
 
+        let areVoicemails = usesVoicemailPreset
+        if areVoicemails, !isTemporarySession, voicemailFolder == nil {
+            alertTitle = "No Voicemail Folder"
+            alertMessage = currentSession.map {
+                "\($0.title) has no \(ClipSessionStore.voicemailSubfolder) folder, which is where the Voicemail preset saves. Make one, or choose another preset."
+            } ?? "The Voicemail preset saves in the episode's \(ClipSessionStore.voicemailSubfolder) folder, and no episode is open. Choose a show folder from the session menu."
+            return
+        }
+
         // Taken once, so the checks below and the run itself agree on where
         // output goes — a temporary session's folder included.
         let runSettings = processingSettings
         // Read now, like the settings: the copies go where this run's output does.
-        let keepsUncutCopies = !isTemporarySession
+        // Few voicemails are cut, so theirs is made when one is.
+        let keepsUncutCopies = !isTemporarySession && !areVoicemails
 
         if let customPath = runSettings.outputDirectoryPath {
             // A temporary session's folder is the Desktop or one chosen for
@@ -1127,6 +1217,7 @@ final class ContentViewModel {
                         files[index].status = .processed(outputURL: result.output)
                         files[index].outputSourceChannel = result.sourceChannel
                         files[index].showingSource = false
+                        files[index].isVoicemail = areVoicemails
                     }
                 }
 
@@ -1202,7 +1293,10 @@ final class ContentViewModel {
     private func keepUncutCopies(of successes: [JobResult]) -> [String] {
         successes.compactMap { result in
             do {
-                try ProcessedBackup.copy(result.output)
+                let copy = try ProcessedBackup.copy(result.output)
+                if let index = files.firstIndex(where: { $0.id == result.id }) {
+                    files[index].uncutURL = copy
+                }
                 return nil
             } catch {
                 return "\(result.output.lastPathComponent): \(error.localizedDescription)"
@@ -1341,12 +1435,15 @@ final class ContentViewModel {
 
     private func analyzeOutputFile(id: UUID, url: URL) {
         Task {
+            // Revision 0 is the output as processed. A cut made before these
+            // figures land brings its own.
             if let info = try? await AudioAnalyzer.info(url: url),
-               let index = files.firstIndex(where: { $0.id == id }) {
+               let index = files.firstIndex(where: { $0.id == id && $0.outputRevision == 0 }) {
                 files[index].outputFileInfo = info
+                markRecordedCut(id)
             }
             if let stats = try? await AudioAnalyzer.analyze(url: url),
-               let index = files.firstIndex(where: { $0.id == id }) {
+               let index = files.firstIndex(where: { $0.id == id && $0.outputRevision == 0 }) {
                 files[index].outputStats = stats
             }
         }
@@ -1356,7 +1453,7 @@ final class ContentViewModel {
         Task {
             do {
                 let waveform = try await WaveformGenerator.generate(url: url)
-                if let currentIndex = files.firstIndex(where: { $0.id == id }) {
+                if let currentIndex = files.firstIndex(where: { $0.id == id && $0.outputRevision == 0 }) {
                     files[currentIndex].outputWaveform = waveform
                 }
             } catch {

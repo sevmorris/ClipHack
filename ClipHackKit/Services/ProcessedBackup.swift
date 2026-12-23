@@ -20,13 +20,19 @@ nonisolated enum ProcessedBackup {
     /// is a clone, so it takes no extra space until one of the two is edited.
     @discardableResult
     static func copy(_ output: URL, fileManager fm: FileManager = .default) throws -> URL {
+        try copy(output, for: output, fileManager: fm)
+    }
+
+    /// Copies `uncut` as the uncut copy of `output`: into the `orig` folder
+    /// beside that clip, under its name.
+    static func copy(_ uncut: URL, for output: URL, fileManager fm: FileManager = .default) throws -> URL {
         let folder = output.deletingLastPathComponent()
             .appendingPathComponent(folderName, isDirectory: true)
         try fm.createDirectory(at: folder, withIntermediateDirectories: true)
         let target = ClipHackFilename.uniqueOutputURL(
             folder.appendingPathComponent(output.lastPathComponent), fm: fm
         )
-        try fm.copyItem(at: output, to: target)
+        try fm.copyItem(at: uncut, to: target)
         return target
     }
 }

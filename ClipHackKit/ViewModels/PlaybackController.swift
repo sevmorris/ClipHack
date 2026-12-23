@@ -7,8 +7,10 @@ import Observation
 ///
 /// Both files play at once from the same moment, one of them silent, so
 /// switching sides is a change of volume rather than a seek: the two stay in
-/// step (ClipHack never trims, so a clip and its output share a timeline,
-/// whatever their sample rates). With Match Loudness on, the louder of the two
+/// step (processing never trims, so a clip and its output share a timeline,
+/// whatever their sample rates). Once the output has been cut they no longer
+/// do, so only the side heard plays, and switching seeks to the same moment
+/// in the other. With Match Loudness on, the louder of the two
 /// is turned down to the quieter by their measured loudness, so the comparison
 /// is of the processing and not of the level.
 ///
@@ -65,6 +67,9 @@ final class PlaybackController {
     /// Bumped on every start and stop, so a stream's end that arrives after
     /// either is ignored.
     @ObservationIgnored private var run = 0
+    /// Where playback goes when it reaches its end: the top of the file, or of
+    /// the stretch it was asked to play.
+    @ObservationIgnored private var returnsTo: TimeInterval = 0
     @ObservationIgnored private var rampTask: Task<Void, Never>?
     @ObservationIgnored private var lastPosition: TimeInterval = 0
     @ObservationIgnored private nonisolated(unsafe) var configurationObserver: (any NSObjectProtocol)?
@@ -94,7 +99,11 @@ final class PlaybackController {
     /// another side selected switches sides in place.
     func load(_ newPair: PlaybackPair?) {
         let old = pair
-        let resumeAt = newPair?.fileID == old?.fileID ? currentTime() : 0
+        let resumeAt = old.flatMap { old in
+            newPair.flatMap { new in
+                new.fileID == old.fileID ? new.time(atSourceTime: old.sourceTime(currentTime())) : nil
+            }
+        } ?? 0
         pair = newPair
         if Self.playSameAudio(newPair, old) {
             guard isPlaying else { return }
@@ -120,7 +129,9 @@ final class PlaybackController {
     /// Whether two pairs play the same files the same way, so that moving
     /// from one to the other needs no file reopened.
     nonisolated static func playSameAudio(_ a: PlaybackPair?, _ b: PlaybackPair?) -> Bool {
-        guard let a, let b, a.source.playsSameAudio(as: b.source) else { return false }
+        guard let a, let b, a.source.playsSameAudio(as: b.source),
+              a.outputStart == b.outputStart,
+              a.outputStart == nil || a.audible == b.audible else { return false }
         switch (a.output, b.output) {
         case (nil, nil): return true
         case let (x?, y?): return x.playsSameAudio(as: y)
@@ -182,6 +193,14 @@ final class PlaybackController {
         if !isPlaying { play() }
     }
 
+    /// Plays `range` and stops at its end, ready to play it again.
+    func play(_ range: CutRange) {
+        guard pair != nil else { return }
+        openStreams()
+        guard stream(audible) != nil else { return }
+        start(at: range.start, until: range.end)
+    }
+
     // MARK: - Engine
 
     private func stream(_ side: PlaybackSide) -> PlaybackStream? {
@@ -195,7 +214,7 @@ final class PlaybackController {
         guard let pair else { return }
         let engine = ensureEngine()
         for side in [PlaybackSide.source, .output] where stream(side) == nil && failures[side] == nil {
-            guard let item = pair.item(side) else { continue }
+            guard let item = pair.item(side), pair.outputStart == nil || side == audible else { continue }
             do {
                 let opened = try PlaybackStream(item: item)
                 engine.attach(opened.node)
@@ -237,11 +256,12 @@ final class PlaybackController {
     }
 
     /// Queues every open stream from `seconds` and starts them together.
-    private func start(at seconds: TimeInterval) {
+    private func start(at seconds: TimeInterval, until end: TimeInterval? = nil) {
         guard let engine else { return }
         run += 1
         finished = []
         let thisRun = run
+        returnsTo = end == nil ? 0 : seconds
         let streams = [(PlaybackSide.source, sourceStream), (.output, outputStream)]
             .compactMap { side, stream in stream.map { (side, $0) } }
         var queued: [(PlaybackSide, PlaybackStream)] = []
@@ -249,7 +269,7 @@ final class PlaybackController {
             stream.onFinished = { [weak self] in
                 Task { @MainActor [weak self] in self?.streamFinished(side, run: thisRun) }
             }
-            if stream.prepare(at: seconds) {
+            if stream.prepare(at: seconds, until: end) {
                 queued.append((side, stream))
             } else {
                 finished.insert(side)
@@ -299,7 +319,7 @@ final class PlaybackController {
     private func streamFinished(_ side: PlaybackSide, run finishedRun: Int) {
         guard finishedRun == run, isPlaying else { return }
         finished.insert(side)
-        if side == audible { stop(at: 0) }
+        if side == audible { stop(at: returnsTo) }
     }
 
     /// The side heard at its gain, the other silent. A switch while playing

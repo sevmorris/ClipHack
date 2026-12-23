@@ -50,6 +50,8 @@ nonisolated final class PlaybackStream: @unchecked Sendable {
     // Queue-confined state.
     private var generation = 0
     private var scheduledLast = false
+    /// The frame playback stops at: the file's end, or a stretch's.
+    private var endFrame: AVAudioFramePosition = 0
     private var finishedHandler: (@Sendable () -> Void)?
 
     init(item: PlaybackItem) throws {
@@ -83,20 +85,22 @@ nonisolated final class PlaybackStream: @unchecked Sendable {
         readBuffer = buffer
     }
 
-    /// Stops the node and queues the file from `seconds`. Returns false when
+    /// Stops the node and queues the file from `seconds`, up to `end` when
+    /// given. Returns false when
     /// there is nothing left to play from there.
     ///
     /// Synchronous, so that once it returns `node.play(at:)` starts on audio
     /// already queued — which is what keeps two streams started at the same
     /// time in step.
     @discardableResult
-    func prepare(at seconds: TimeInterval) -> Bool {
+    func prepare(at seconds: TimeInterval, until end: TimeInterval? = nil) -> Bool {
         queue.sync {
             generation += 1
             node.stop()
             scheduledLast = false
             let frame = AVAudioFramePosition((max(0, seconds) * sampleRate).rounded())
-            guard frame < file.length else { return false }
+            endFrame = min(file.length, end.map { AVAudioFramePosition(($0 * sampleRate).rounded()) } ?? file.length)
+            guard frame < endFrame else { return false }
             file.framePosition = frame
             for _ in 0..<Self.chunksAhead {
                 scheduleNext(generation: generation)
@@ -128,7 +132,7 @@ nonisolated final class PlaybackStream: @unchecked Sendable {
 
     private func scheduleNext(generation scheduled: Int) {
         guard scheduled == generation, !scheduledLast, let buffer = readChunk() else { return }
-        if file.framePosition >= file.length {
+        if file.framePosition >= endFrame {
             scheduledLast = true
             // .dataRendered rather than .dataPlayedBack: the latter never
             // fires in an offline render, and the output's few milliseconds of
@@ -151,11 +155,11 @@ nonisolated final class PlaybackStream: @unchecked Sendable {
     /// The next chunk of the file, shaped to stereo, or nil at its end or on a
     /// read error (which ends playback there rather than stopping the app).
     private func readChunk() -> AVAudioPCMBuffer? {
-        guard file.framePosition < file.length else { return nil }
+        guard file.framePosition < endFrame else { return nil }
         do {
-            try file.read(into: readBuffer, frameCount: chunkFrames)
+            try file.read(into: readBuffer, frameCount: AVAudioFrameCount(min(AVAudioFramePosition(chunkFrames), endFrame - file.framePosition)))
         } catch {
-            file.framePosition = file.length
+            file.framePosition = endFrame
             return nil
         }
         let frames = readBuffer.frameLength
@@ -164,7 +168,7 @@ nonisolated final class PlaybackStream: @unchecked Sendable {
               let out = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: frames),
               let target = out.floatChannelData
         else {
-            file.framePosition = file.length
+            file.framePosition = endFrame
             return nil
         }
         out.frameLength = frames

@@ -19,11 +19,12 @@ public struct HelpView: View {
                          destination: URL(string: "https://sevmorris.github.io/ClipHack/manual/")!)
                 }
                 section("Presets") {
-                    text("Presets save and recall all processing settings at once; the folders stay where they are. Three built-in presets are included:")
+                    text("Presets save and recall all processing settings at once; only Voicemail changes where processed files go. Four built-in presets are included:")
                     VStack(alignment: .leading, spacing: 8) {
                         definition("Zoom 48 kHz", "Like Broadcast Conform, but at 48 kHz, the rate Zoom's audio device runs at, so nothing is resampled on the way in.")
                         definition("Broadcast Conform", "Broadcast clips (news, ads) played live into a Zoom call via Farrago/Loopback. Loudness normalized to -18 LUFS.")
                         definition("Clean & Limit", "Minimal processing — high-pass at DC block + limiter only. Good for already well-produced sources that just need a safety ceiling.")
+                        definition("Voicemail", "Drop voicemails onto the window and process them at -24 LUFS. While this preset is selected, processed files go to the episode's vm folder. Choose another preset before you process clips; quitting clears the selection.")
                     }
                     text("To save your own preset, open the preset menu and choose **Save Current Settings…**. To delete a custom preset, choose **Delete Preset** from the same menu. Built-in presets cannot be deleted.")
                 }
@@ -36,7 +37,7 @@ public struct HelpView: View {
                     ])
                 }
                 section("Playback and Zoom") {
-                    text("Select a file to play it. The play button and the time are above the waveform, and a line on the waveform shows the position.")
+                    text("Select a file to play it. The time played and the time left are above the waveform, with the play button, and a line on the waveform shows the position.")
                     text("The colour of the waveform shows how loud each part is against the whole file: blue for the quietest parts, through violet and magenta, to red in light mode, or orange and yellow in dark mode, for the loudest. The legend in the corner shows the scale. Put the pointer on the waveform to see the time and the loudness there. A clip shorter than 3 seconds has no loudness colours.")
                     definition("Space", "Starts or stops playback.")
                     definition("Click the waveform", "Moves playback to that point.")
@@ -50,6 +51,14 @@ public struct HelpView: View {
                     text("Match Loudness, on by default, plays the louder of the source and the output at the level of the quieter one, so switching lets you hear what the processing did rather than a change in level. It never makes either one louder, and its caption says which side it turned down and by how much. When the output is one channel of the source, SOURCE plays only that channel, in both speakers, and the row says which.")
                     text("Once Trash Originals has moved a source to the Trash, SOURCE plays it from there. Empty the Trash and only the output is left to play.")
                 }
+                section("Cutting a Clip") {
+                    text("Once a clip is processed, blue edges on its waveform mark the part to keep. A cut that is already in the clip's name is marked for you.")
+                    definition("Marking", "Drag the edges, or press I to set the start at the playhead and O to set the end. Times… takes the cut as the host gave it, such as 1:13 to :55.")
+                    definition("Counting up or down", "With two times, the larger one first is a countdown. One time, such as :30 to end, is read as a countdown; click Counting down to read it the other way.")
+                    definition("Save Cut", "Keeps only the marked part, under the same file name. The audio is not processed again, and the uncut clip stays in the orig folder.")
+                    definition("Save as New Clip", "Writes the marked part to a separate file and leaves this clip alone. Use it to take two parts from one clip.")
+                    definition("Undo Cut", "Puts the uncut clip back with the cut still marked, while the clip is in the list.")
+                }
                 section("Download from URL") {
                     text("Click the link button in the toolbar (⌘L), or drop a web link onto the window, to download a clip's audio into the file list. Video sources are saved as audio only (native codec, no re-encode) into the newest episode's clips folder (see Sessions), or ~/Music/ClipHack when no show folder is set.")
                     text("Downloads land straight in the session's folder — no folder per clip. If a clip of that name is already there, ClipHack stops and names it rather than overwriting or quietly reusing it; give this one a custom name and download it again.")
@@ -58,7 +67,7 @@ public struct HelpView: View {
                     definition("Notes file", "ClipHack's own record of an episode's clips — HT_0379 2026-08-24/clips/HT_0379 2026-08-24.txt: each download's file name, cut and link, and the cut of any clip added from disk. It is how a link pasted again is recognised, and how a clip added back gets its cut. There is no need to open it. Nothing is ever appended: re-downloading a clip replaces its block. A temporary session keeps none.")
                     definition("Destination", "Where downloads land: the newest episode's clips folder, or ~/Music/ClipHack when no show folder is set. In a temporary session it is the Desktop, or the folder chosen under Output Directory. There is nothing to choose here; see Sessions.")
                     definition("Already downloaded", "ClipHack checks a link against the session's notes file. If the clip's file is still in the folder under the name it was downloaded with, it is added to the list instead of fetched a second time. If it has moved on since — processed, with its original in the Trash, or renamed and filed by the clip skill — ClipHack says so and asks; choose Download Again to fetch it anyway.")
-                    text("Any row in the list — dropped or downloaded — can be renamed with right-click → Rename…, or by selecting it and pressing Return. The file is renamed on disk; the extension is kept. Delete removes the selected rows from the list (the files stay on disk), and rows can be dragged into a different order.")
+                    text("Any row in the list — dropped or downloaded — can be renamed with right-click → Rename…, or by selecting it and pressing Return. The file is renamed on disk; the extension is kept. Once a clip is processed, its processed file is the one renamed. Delete removes the selected rows from the list (the files stay on disk), and rows can be dragged into a different order.")
                 }
                 section("Sessions") {
                     text("One episode is one folder, and the folder's name is the session title — HT_0380 2026-08-24. ClipHack makes none of these folders: the week's prep makes each episode and its clips folder. ClipHack always works in the newest — the episode with the highest number in your show folder — and the current one is the window title.")
@@ -77,7 +86,7 @@ public struct HelpView: View {
                     }
                     text("An output never overwrites a file already there: the new one takes a (1) name. Two files in one batch whose names differ only in capital letters count as the same name, so the second gets a short tag.")
                     text("If a source is damaged or cut short, its output has only the audio that could be read. A notice names the file when the batch is done, and its original is never moved to the Trash. Compare the two before you use the output.")
-                    text("An uncut copy of each processed clip is also saved in an orig folder beside it, under the same name, so a cut can be redone from it. A copy already there is never overwritten; the new one takes a (1) name. The show's clip skill never processes a copy: when it files a clip, it renames the clip's copy to match, keeping the cut in brackets — 13 - TRUMP - know more about inflation [1.13 to .55].wav. A temporary session keeps no copies. Drop the orig folder itself onto the window to add a copy back; a folder dropped with an orig folder inside it adds everything but the copies.")
+                    text("An uncut copy of each processed clip is also saved in an orig folder beside it, under the same name, so a cut can be redone from it. A copy already there is never overwritten; the new one takes a (1) name. The show's clip skill never processes a copy: when it files a clip, it renames the clip's copy to match, keeping the cut in brackets — 13 - TRUMP - know more about inflation [1.13 to .55].wav. A temporary session, and a voicemail, gets a copy only when you cut the file. Drop the orig folder itself onto the window to add a copy back; a folder dropped with an orig folder inside it adds everything but the copies.")
                 }
                 section("Processing Pipeline") {
                     text("ClipHack uses FFmpeg. Each stage is optional except high-pass, phase rotation, and the final limiter:")

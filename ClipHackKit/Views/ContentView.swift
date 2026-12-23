@@ -54,10 +54,27 @@ public struct ContentView: View {
         .onChange(of: selectedFile?.id) { _, _ in
             viewport.reset()
         }
+        // Nor does a cut clip share its source's.
+        .onChange(of: selectedFile?.outputRevision) { _, _ in viewport.reset() }
+        .onChange(of: selectedFile?.showingSource) { _, _ in
+            if selectedFile?.outputCut != nil { viewport.reset() }
+        }
         .playbackKeys(
             playback,
             toggleSource: selectedFile.flatMap { file in
                 file.outputURL == nil ? nil : { viewModel.toggleSource(id: file.id) }
+            },
+            markCut: selectedFile.flatMap { file in
+                guard viewModel.canMarkCut(file), !viewModel.savingCuts.contains(file.id),
+                      let duration = file.outputFileInfo?.duration else { return nil }
+                return { isStart in
+                    let time = playback.currentTime()
+                    if isStart {
+                        viewModel.cuts.setStart(time, for: file.id, duration: duration)
+                    } else {
+                        viewModel.cuts.setEnd(time, for: file.id, duration: duration)
+                    }
+                }
             }
         )
         .focusedSceneValue(\.waveformZoom, selectedFile == nil ? nil : viewport.menuAction(playback: playback))
@@ -94,7 +111,7 @@ public struct ContentView: View {
             Button("Cancel", role: .cancel) { viewModel.cancelRename() }
             Button("Rename") { viewModel.confirmRename() }
         } message: {
-            Text("Renames the file on disk. The extension is kept.")
+            Text(viewModel.renameExplanation)
         }
         .alert("Set Cut", isPresented: cutBinding) {
             TextField("1:13 to :55", text: $viewModel.cutField)
@@ -271,13 +288,15 @@ public struct ContentView: View {
         if let file = selectedFile {
             VStack(alignment: .leading, spacing: 8) {
                 VStack(alignment: .leading, spacing: 3) {
-                    Text(file.url.lastPathComponent)
+                    Text(file.displayName)
                         .font(.headline)
                         .lineLimit(1)
                         .truncationMode(.middle)
-                        .help(file.url.path)
+                        .help((file.isNamedByOutput ? file.outputURL ?? file.url : file.url).path)
                     FileFormatLine(file: file)
                 }
+
+                TwoWayClock(playback: playback)
 
                 PlaybackBar(
                     file: file,
@@ -292,11 +311,19 @@ public struct ContentView: View {
                     playback: playback,
                     viewport: viewport,
                     url: file.displayedAudioURL,
-                    loudness: file.displayedLoudness
+                    loudness: file.displayedLoudness,
+                    cuts: viewModel.canMarkCut(file) ? viewModel.cuts : nil,
+                    fileID: file.id
                 )
+                    // The samples it read belong to the audio that was there.
+                    .id(file.outputRevision)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
                     .background(.black.opacity(0.05))
                     .clipShape(RoundedRectangle(cornerRadius: 8))
+
+                if file.outputURL != nil {
+                    CutBar(file: file, viewModel: viewModel, playback: playback)
+                }
 
                 FileInfoStatsView(file: file)
             }

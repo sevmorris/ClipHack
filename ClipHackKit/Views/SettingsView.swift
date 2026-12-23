@@ -4,6 +4,11 @@ import AppKit
 struct SettingsView: View {
     @Bindable var viewModel: ContentViewModel
 
+    /// The Voicemail preset, not the saved folder, says where output goes.
+    private var filesVoicemail: Bool {
+        viewModel.usesVoicemailPreset && !viewModel.isTemporarySession
+    }
+
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
@@ -71,54 +76,65 @@ struct SettingsView: View {
                         .kerning(0.4)
                     // Where output goes, which in a temporary session is its
                     // own folder, not the saved one.
-                    if let path = viewModel.processingSettings.outputDirectoryPath {
+                    if !filesVoicemail || viewModel.voicemailFolder != nil,
+                       let path = viewModel.processingSettings.outputDirectoryPath {
                         Text(ContentViewModel.folderDisplayName(path))
                             .font(AppFont.help)
                             .lineLimit(2)
                             .truncationMode(.middle)
                             .foregroundStyle(.secondary)
                             .help(path)
+                    } else if filesVoicemail {
+                        Text("No vm folder in this episode")
+                            .font(AppFont.help)
+                            .foregroundStyle(Color.meterWarning)
                     } else {
                         Text("Same as source")
                             .font(AppFont.help)
                             .foregroundStyle(.secondary)
                     }
-                    HStack(spacing: 6) {
-                        Button("Choose…") {
-                            let panel = NSOpenPanel()
-                            panel.canChooseDirectories = true
-                            panel.canChooseFiles = false
-                            panel.allowsMultipleSelection = false
-                            // A temporary session's choice is held for it alone,
-                            // never written over the episode's saved folder.
-                            if viewModel.isTemporarySession {
-                                panel.directoryURL = viewModel.temporarySessionFolder
-                            }
-                            if panel.runModal() == .OK, let url = panel.url {
+                    if filesVoicemail {
+                        Text("Set by the Voicemail preset.")
+                            .font(AppFont.help)
+                            .foregroundStyle(.secondary)
+                    } else {
+                        HStack(spacing: 6) {
+                            Button("Choose…") {
+                                let panel = NSOpenPanel()
+                                panel.canChooseDirectories = true
+                                panel.canChooseFiles = false
+                                panel.allowsMultipleSelection = false
+                                // A temporary session's choice is held for it alone,
+                                // never written over the episode's saved folder.
                                 if viewModel.isTemporarySession {
-                                    viewModel.chooseTemporarySessionFolder(url)
-                                } else {
-                                    viewModel.settings.outputDirectoryPath = url.path
+                                    panel.directoryURL = viewModel.temporarySessionFolder
                                 }
-                            }
-                        }
-                        .controlSize(.small)
-                        .help(viewModel.isTemporarySession
-                              ? "Choose where this temporary session's downloads and processed audio go. Your episode is left as it was."
-                              : "Choose where processed audio goes.")
-                        if viewModel.isTemporarySession {
-                            if viewModel.temporarySessionChosenFolder != nil {
-                                Button("Reset") {
-                                    viewModel.resetTemporarySessionFolder()
+                                if panel.runModal() == .OK, let url = panel.url {
+                                    if viewModel.isTemporarySession {
+                                        viewModel.chooseTemporarySessionFolder(url)
+                                    } else {
+                                        viewModel.settings.outputDirectoryPath = url.path
+                                    }
                                 }
-                                .controlSize(.small)
-                                .help("Send this temporary session back to the Desktop.")
-                            }
-                        } else if viewModel.settings.outputDirectoryPath != nil {
-                            Button("Reset") {
-                                viewModel.settings.outputDirectoryPath = nil
                             }
                             .controlSize(.small)
+                            .help(viewModel.isTemporarySession
+                                  ? "Choose where this temporary session's downloads and processed audio go. Your episode is left as it was."
+                                  : "Choose where processed audio goes.")
+                            if viewModel.isTemporarySession {
+                                if viewModel.temporarySessionChosenFolder != nil {
+                                    Button("Reset") {
+                                        viewModel.resetTemporarySessionFolder()
+                                    }
+                                    .controlSize(.small)
+                                    .help("Send this temporary session back to the Desktop.")
+                                }
+                            } else if viewModel.settings.outputDirectoryPath != nil {
+                                Button("Reset") {
+                                    viewModel.settings.outputDirectoryPath = nil
+                                }
+                                .controlSize(.small)
+                            }
                         }
                     }
                 }

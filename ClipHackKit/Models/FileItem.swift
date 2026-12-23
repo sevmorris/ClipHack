@@ -57,6 +57,16 @@ enum FileStatus: Equatable, Sendable {
     case error(String)
 }
 
+/// The cut made on a processed clip.
+struct OutputCut: Equatable, Sendable {
+    /// The part kept, on the uncut clip's timeline, which the source shares.
+    let range: CutRange
+    let uncutDuration: TimeInterval
+    /// The loudness of the uncut clip. Playback matches the source against
+    /// this one, since both measure the whole clip.
+    let uncutLUFS: Double?
+}
+
 struct FileItem: Identifiable, Equatable {
     let id: UUID
     /// Mutable to support rename-on-disk; row identity is `id`.
@@ -87,6 +97,18 @@ struct FileItem: Identifiable, Equatable {
     /// The detail pane shows (and plays) the source rather than the output,
     /// once there is an output to choose.
     var showingSource = false
+    /// The clip was processed with the Voicemail preset.
+    var isVoicemail = false
+    /// The uncut copy of the output in its `orig` folder, once there is one.
+    var uncutURL: URL?
+    /// Set while the output is a cut of the processed clip.
+    var outputCut: OutputCut?
+    /// Counts the times the output's audio was replaced under the same name,
+    /// so whatever read the file before knows to read it again.
+    var outputRevision = 0
+    /// The row goes by its output's name: it was renamed after processing, or
+    /// is a clip cut from another row's.
+    var isNamedByOutput = false
     /// Per-clip channel handling. nil — the default — follows the settings
     /// panel, so a queue with no overrides behaves exactly as it always has.
     ///
@@ -122,6 +144,10 @@ struct FileItem: Identifiable, Equatable {
     var hasFailed: Bool {
         if case .error = status { return waveform == nil }
         return false
+    }
+
+    var displayName: String {
+        (isNamedByOutput ? outputURL ?? url : url).lastPathComponent
     }
 
     var outputURL: URL? {
@@ -177,5 +203,10 @@ struct FileItem: Identifiable, Equatable {
             && lhs.outputSourceChannel == rhs.outputSourceChannel
             && lhs.showingSource == rhs.showingSource
             && lhs.channelMode == rhs.channelMode
+            && lhs.cut == rhs.cut && lhs.uncutURL == rhs.uncutURL
+            && lhs.isVoicemail == rhs.isVoicemail
+            && lhs.outputCut == rhs.outputCut
+            && lhs.outputRevision == rhs.outputRevision
+            && lhs.isNamedByOutput == rhs.isNamedByOutput
     }
 }
