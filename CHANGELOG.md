@@ -4,6 +4,8 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.38.0] — 2026-12-23
+
 Clips can be cut in ClipHack, so a processed clip no longer has to go through another editor.
 
 **Added**
