@@ -16,13 +16,14 @@ final class ClipHackPresetTests: XCTestCase {
         super.tearDown()
     }
 
-    func testBuiltInPresetsAreTheThreeLeftInMenuOrder() {
+    func testBuiltInPresetsInMenuOrder() {
         XCTAssertEqual(ClipHackPreset.builtIn.map(\.name),
-                       ["Zoom 48 kHz", "Broadcast Conform", "Clean & Limit"])
+                       ["Zoom 48 kHz", "Broadcast Conform", "Clean & Limit", "Voicemail"])
         XCTAssertEqual(ClipHackPreset.builtIn.map(\.id.uuidString), [
             "00000000-0000-0000-0000-000000000004",
             "00000000-0000-0000-0000-000000000001",
             "00000000-0000-0000-0000-000000000002",
+            "00000000-0000-0000-0000-000000000005",
         ])
     }
 

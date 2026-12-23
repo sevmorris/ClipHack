@@ -132,6 +132,16 @@ enum ClipSessionStore {
         return chosen
     }
 
+    /// Subfolder processed voicemails go into, beside `clips`.
+    static let voicemailSubfolder = "vm"
+
+    /// The episode's voicemail folder, or nil when it has none. The week's prep
+    /// makes it, as it makes the rest of the episode.
+    static func voicemailFolder(for session: ClipSession) -> URL? {
+        let folder = session.folder.appendingPathComponent(voicemailSubfolder, isDirectory: true)
+        return isDirectory(folder) ? folder : nil
+    }
+
     // MARK: - Naming
 
     /// The digits following `<prefix>_` at the start of a folder name, or nil

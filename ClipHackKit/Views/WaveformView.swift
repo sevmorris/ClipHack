@@ -15,6 +15,9 @@ struct WaveformView: View {
     /// The short-term loudness of the file shown, which colours the waveform.
     /// nil until the stats pass has measured it, and for a file under 3 s.
     var loudness: LoudnessMap? = nil
+    /// The cut marked on the clip shown. nil when it cannot be cut.
+    var cuts: CutEditor? = nil
+    var fileID: UUID? = nil
 
     @Environment(\.colorScheme) private var colorScheme
     /// The waveform or the spectrogram, from the View menu.
@@ -136,7 +139,10 @@ struct WaveformView: View {
                 map: loudness,
                 playback: playback,
                 window: window,
-                spectrogram: spectrogram.map { SpectrogramProbe(spectrogram: $0, stretch: shownStretch) }
+                spectrogram: spectrogram.map { SpectrogramProbe(spectrogram: $0, stretch: shownStretch) },
+                duration: data.detail?.duration ?? playback?.duration ?? 0,
+                cuts: cuts,
+                fileID: fileID
             )
         }
         .overlay(alignment: .bottomTrailing) {
@@ -503,7 +509,7 @@ struct WaveformShape: Shape {
 }
 
 /// Over the waveform: a marker on the loudest stretch; while the pointer
-/// hovers, a cursor line with the time under it and the short-term loudness
+/// hovers, a cursor line with the time under it, the time left from there and the short-term loudness
 /// there, or over the spectrogram the frequency and level; the playhead; and
 /// a click to move it. Its own view, so hover and playhead updates don't
 /// redraw the waveform or the spectrogram's image.
@@ -514,6 +520,10 @@ private struct WaveformOverlay: View {
     /// Reads the spectrogram under the pointer, when it shows in place of the
     /// waveform.
     var spectrogram: SpectrogramProbe? = nil
+    /// The whole clip's length, for the time left at the pointer.
+    var duration: TimeInterval = 0
+    var cuts: CutEditor? = nil
+    var fileID: UUID? = nil
     @State private var hover: CGPoint?
 
     var body: some View {
@@ -537,6 +547,9 @@ private struct WaveformOverlay: View {
                         playback.seek(to: window.time(atX: Double(point.x), width: Double(w)))
                     }
                     .accessibilityHidden(true)
+                if let cuts, let fileID, duration > 0, w > 0, window.span > 0 {
+                    CutMarks(cuts: cuts, id: fileID, duration: duration, window: window, width: w, height: h)
+                }
                 if let playback {
                     Playhead(playback: playback, window: window, width: w, height: h, onSpectrogram: spectrogram != nil)
                 }
@@ -557,7 +570,9 @@ private struct WaveformOverlay: View {
                         .frame(width: 1, height: h)
                         .position(x: x, y: h / 2)
                         .allowsHitTesting(false)
-                    Text([TimeRulerScale.label(time, secondsPerPoint: window.span / Double(w)), level].compactMap { $0 }.joined(separator: "  "))
+                    let perPoint = window.span / Double(w)
+                    let left = duration > 0 ? "−" + TimeRulerScale.label(max(0, duration - time), secondsPerPoint: perPoint) : nil
+                    Text([TimeRulerScale.label(time, secondsPerPoint: perPoint), left, level].compactMap { $0 }.joined(separator: "  "))
                         .font(.system(size: 10, design: .monospaced))
                         .foregroundStyle(.primary)
                         .fixedSize()

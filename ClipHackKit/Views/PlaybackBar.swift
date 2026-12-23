@@ -1,7 +1,7 @@
 import AppKit
 import SwiftUI
 
-/// The row above the waveform: play and pause, the time, and once the clip
+/// The row above the waveform: play and pause, the length, and once the clip
 /// has been processed, the switch between its source and its output, with
 /// Match Loudness beside it. Its keys are `playbackKeys`, on the window's
 /// content.
@@ -26,13 +26,12 @@ struct PlaybackBar: View {
             .help(playback.isPlaying ? "Pause (Space)" : "Play (Space). Click the waveform to move the playhead.")
             .accessibilityLabel(playback.isPlaying ? "Pause" : "Play")
 
-            TimelineView(.animation(minimumInterval: 0.1, paused: !playback.isPlaying)) { _ in
-                Text(ClockTime.string(playback.currentTime()) + " / " + ClockTime.string(playback.duration))
-                    .font(AppFont.value)
-                    .monospacedDigit()
-                    .foregroundStyle(.secondary)
-            }
-            .accessibilityLabel("Playback position")
+            Text(ClockTime.string(playback.duration.rounded()))
+                .font(AppFont.value)
+                .monospacedDigit()
+                .foregroundStyle(.secondary)
+                .help("Length")
+                .accessibilityLabel("Length")
 
             if isProcessed {
                 HStack(spacing: 4) {
@@ -125,8 +124,9 @@ struct PlaybackBar: View {
 }
 
 extension View {
-    /// Space plays and pauses, ← and → move five seconds, and S switches
-    /// between the source and the output.
+    /// Space plays and pauses, ← and → move five seconds, S switches between
+    /// the source and the output, and I and O mark the start and the end of the
+    /// cut, as they do in other editors.
     ///
     /// Key presses on the window's content rather than keyboard shortcuts, so
     /// a focused control sees its keys first: a knob in the signal chain nudges
@@ -135,8 +135,13 @@ extension View {
     /// also only in this window, so the URL popover and the rename and cut
     /// alerts still type spaces and S's.
     ///
-    /// - Parameter toggleSource: nil when there is no output to switch to.
-    func playbackKeys(_ playback: PlaybackController, toggleSource: (() -> Void)?) -> some View {
+    /// - Parameters:
+    ///   - toggleSource: nil when there is no output to switch to.
+    ///   - markCut: Marks the start (true) or the end at the playhead; nil when
+    ///     the clip shown cannot be cut.
+    func playbackKeys(
+        _ playback: PlaybackController, toggleSource: (() -> Void)?, markCut: ((Bool) -> Void)?
+    ) -> some View {
         self
             .onKeyPress(.space, phases: .down) { press in
                 guard press.hasNoCommandModifiers, !press.modifiers.contains(.shift),
@@ -153,6 +158,11 @@ extension View {
             .onKeyPress(characters: CharacterSet(charactersIn: "sS"), phases: .down) { press in
                 guard press.hasNoCommandModifiers, let toggleSource else { return .ignored }
                 toggleSource()
+                return .handled
+            }
+            .onKeyPress(characters: CharacterSet(charactersIn: "iIoO"), phases: .down) { press in
+                guard press.hasNoCommandModifiers, let markCut else { return .ignored }
+                markCut(press.characters.lowercased() == "i")
                 return .handled
             }
             .background(TableArrowKeys { seconds in

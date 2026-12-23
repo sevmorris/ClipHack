@@ -361,6 +361,7 @@
     <a href="#getting-started">Getting Started</a>
     <a href="#interface">Interface</a>
     <a href="#playback">Playback and Zoom</a>
+    <a href="#cutting">Cutting a Clip</a>
     <a href="#downloads">Downloading Clips</a>
     <a href="#sessions">Sessions</a>
     <a href="#notes">Clip Notes</a>
@@ -428,7 +429,7 @@
 
       <h3>Waveform (center)</h3>
       <p>Shows the selected file's waveform. Stereo files display both channels stacked with L on top. The amplitude axis is calibrated in dBFS, and the waveform keeps the sign of the audio: it draws each moment's lowest and highest sample, so a clipped stretch shows on the rail it hit. Its colour shows how loud each part is; see <a href="#loudness-colours">Loudness colours</a>. After processing, the waveform switches to show the output file.</p>
-      <p>Above the waveform, the file's name and a format line (<code>WAV · 44.1 kHz · Mono · 24-bit · 0:57 · 1.1 Mbps</code>), then the playback row: the play button, the time, and after processing the <strong>SOURCE</strong> and <strong>OUTPUT</strong> tags and Match Loudness. See <a href="#playback">Playback and Zoom</a>.</p>
+      <p>Above the waveform, the file's name and a format line (<code>WAV · 44.1 kHz · Mono · 24-bit · 0:57 · 1.1 Mbps</code>), then two clocks, the time played and the time left, and the playback row: the play button, the length, and after processing the <strong>SOURCE</strong> and <strong>OUTPUT</strong> tags and Match Loudness. See <a href="#playback">Playback and Zoom</a>.</p>
       <p>Below the waveform, the loudness stats for the side on show: RMS, PEAK, CREST, LUFS and FLOOR. They wrap onto a second row when the pane is too narrow for them. Drag the line between the file list and the waveform to widen either one.</p>
 
       <h3 id="signal-chain">Signal Chain (bottom)</h3>
@@ -439,7 +440,7 @@
       <p>The output format — <strong>Sample Rate</strong>, <strong>Channels</strong> and <strong>Mono Channel</strong> — then <strong>Trash Originals</strong> and <strong>Output Dir</strong>. Toggle the panel open or closed with the sliders icon in the toolbar. Settings, including Trash Originals and your custom presets, are saved between launches.</p>
 
       <h3>Toolbar</h3>
-      <p>Next to the session menu sits the <strong>Preset Picker</strong> — a dropdown menu for applying built-in or custom settings presets. The built-in presets are <em>Zoom 48 kHz</em>, <em>Broadcast Conform</em>, and <em>Clean &amp; Limit</em>. A preset sets how audio is processed; it never moves the download or output folder. Use <em>Save Current Settings…</em> to create a custom preset from your current settings. The label shows the active preset name, or <em>Custom</em> when settings don't match any saved preset.</p>
+      <p>Next to the session menu sits the <strong>Preset Picker</strong> — a dropdown menu for applying built-in or custom settings presets. The built-in presets are <em>Zoom 48 kHz</em>, <em>Broadcast Conform</em>, <em>Clean &amp; Limit</em> and <a href="#voicemail"><em>Voicemail</em></a>. A preset sets how audio is processed. Only Voicemail also changes where processed files go. Use <em>Save Current Settings…</em> to create a custom preset from your current settings. The label shows the active preset name, or <em>Custom</em> when settings don't match any saved preset.</p>
       <ul>
         <li><strong>Session menu</strong> — the leftmost control. Names the current episode, the newest in your show folder, and offers <em>Temporary Session</em> and <em>Choose Show Folder…</em>; see <a href="#sessions">Sessions</a>.</li>
         <li><strong>Add from URL</strong> (Cmd+L) — download a clip's audio from a web link; see <a href="#downloads">Downloading Clips</a>.</li>
@@ -454,7 +455,7 @@
       <h3 id="file-list-keys">In the file list</h3>
       <ul>
         <li><strong>Cmd+A</strong> selects all files; <strong>Delete</strong> removes the selected ones from the list.</li>
-        <li><strong>Return</strong>, or right-click → <strong>Rename…</strong>, renames the selected file on disk. Only the name changes; the extension is kept. A file can't be renamed while it is being analyzed or processed, or once it is in the Trash.</li>
+        <li><strong>Return</strong>, or right-click → <strong>Rename…</strong>, renames the selected file on disk. Only the name changes; the extension is kept. Once a clip is processed, it is the processed file that is renamed, even when the original is in the Trash. It keeps the processing details at the end of its name, and its uncut copy is renamed with it. A voicemail takes exactly the name you type. A file can't be renamed while it is being analyzed or processed.</li>
         <li>Drag rows to change their order.</li>
         <li>A processed row has a folder button that shows the output in the Finder.</li>
         <li>Right-click a row for <strong>Output Channels</strong> (see <a href="#channels">Per-Clip Output Channels</a>), <strong>Rename…</strong>, <strong>Set Cut…</strong> (see <a href="#notes">Clip Notes</a>) and <strong>Remove Processed Files</strong>.</li>
@@ -468,12 +469,12 @@
       <p>Select a file to play it. A line on the waveform shows the position.</p>
       <ul>
         <li><strong>Space</strong> starts or stops playback.</li>
-        <li><strong>Click the waveform</strong> to move playback to that point. The hover readout gives the time under the pointer, and the loudness there.</li>
+        <li><strong>Click the waveform</strong> to move playback to that point. The hover readout gives the time under the pointer, the time left from there, and the loudness.</li>
         <li><strong>Click the ▼</strong> above the waveform to play from the loudest 3 seconds.</li>
         <li><strong>← and →</strong> move playback 5 seconds back or forward.</li>
         <li><strong>S</strong>, after processing, changes between the source and the output. Playback carries on from the same point, and the waveform, the stats and the format line follow. You can also click <strong>SOURCE</strong> or <strong>OUTPUT</strong>.</li>
       </ul>
-      <p>Processing never trims a clip, so the source and the output share a timeline and switching lands on the same moment in each.</p>
+      <p>Processing never trims a clip, so the source and the output share a timeline and switching lands on the same moment in each. Once you <a href="#cutting">cut the output</a>, the source keeps its full length. Switching still goes to the same moment, or to the start of the output when the cut left that moment out.</p>
 
       <h3 id="loudness-colours">Loudness colours</h3>
       <p>The colour of the waveform shows the short-term loudness of each part of the file, which is the loudness of 3 seconds of audio, compared with the integrated loudness of the whole file. The quietest parts are blue. The colour then changes through violet and magenta to red in light mode, or to orange and yellow in dark mode, for the loudest. In light mode the colour also gets darker as the loudness increases, and in dark mode it gets brighter. The scale runs from 12 LU below the file's integrated loudness to 6 LU above it, and the legend in the bottom-right corner shows it. Pauses are far quieter than that, so they are always blue.</p>
@@ -499,6 +500,28 @@
       <p>A spectrogram shows the frequencies in the file over time. Time goes from left to right, as on the waveform. Frequency goes from bottom to top, from 20 Hz to half the sample rate, on a log scale: each octave has the same height. The scale on the left gives the frequency in Hz and kHz. The colour shows the level of each frequency: black is −120 dBFS or less, then purple, red and orange, and pale yellow is 0 dBFS. The legend in the bottom-right corner shows the scale. A stereo file shows a lane for each channel, L above R.</p>
       <p>The spectrogram shows problems that the waveform does not show: mains hum at 50 or 60 Hz and its harmonics, as horizontal lines; a whine at one frequency; hiss across the high frequencies; and the bandwidth of a clip. A phone call, a low-bit-rate stream or an old MP3 stops at a frequency, with black above it. Press <strong>S</strong> after processing to see what the processing changed, for example the low frequencies that the high pass removed.</p>
       <p>When you put the pointer on the spectrogram, the readout gives the time, the frequency and the level at that point. Click the spectrogram to move the playback position there. Zoom, the time ruler, the playback line, the ▼ and <strong>S</strong> work as on the waveform. The small view of the whole file below a zoomed spectrogram still shows the waveform. When you zoom in, ClipHack reads the part of the file in view to show more detail, which fills in a moment after you zoom. See <a href="theory.html#spectrogram">The spectrogram</a> in the Theory of Operation.</p>
+    </section>
+
+    <!-- CUTTING -->
+    <section id="cutting">
+      <h2>Cutting a Clip</h2>
+      <p>Once a clip is processed, two blue edges show on its waveform. What is between them is kept, and the rest is dimmed. A cut that is <a href="#cut-in-name">already in the clip's name</a> is marked for you, ready to check and save.</p>
+      <ul>
+        <li><strong>Drag an edge</strong>, or press <strong>I</strong> to set the start at the playhead and <strong>O</strong> to set the end. <strong>Set Start</strong> and <strong>Set End</strong> do the same. Zoom in to place an edge closely.</li>
+        <li><strong>Times…</strong> takes the cut as the host gave it: <code>1:13 to :55</code>, <code>open to :32</code>, <code>:30 to end</code>.</li>
+        <li>The <strong>play button</strong> under the waveform plays only the part to keep.</li>
+      </ul>
+
+      <h3>Counting up or down</h3>
+      <p>Hosts read times off a player, and a player can show the time played or the time left. ClipHack shows both above the waveform, and beside each edge. When a cut has two times, their order says which was meant: <code>1:13 to :55</code> counts down, and <code>:55 to 1:13</code> counts up. A cut with one time, such as <code>:30 to end</code>, could be either. ClipHack reads it as a countdown and shows <strong>Counting down</strong>; click that to read it the other way.</p>
+
+      <h3>Saving</h3>
+      <ul>
+        <li><strong>Save Cut</strong> keeps only the marked part, under the same file name. The audio is copied sample for sample, not processed again. The uncut clip stays in the <code>orig</code> folder.</li>
+        <li><strong>Save as New Clip</strong> writes the marked part to a separate file, named with its cut, and leaves this one alone. Use it to take two parts from one clip.</li>
+        <li><strong>Undo Cut</strong> puts the uncut clip back with the cut still marked, so you can adjust it. It is there while the clip is in the list; after that, the copy in <code>orig</code> is what a cut is redone from.</li>
+      </ul>
+      <p>ClipHack won't cut a processed file that was changed in another app after it was processed.</p>
     </section>
 
     <!-- DOWNLOADS -->
@@ -576,6 +599,10 @@ Some Title 1.13 to .55-44knorm-clipped-1dB.wav   ← processed, ready to cut</co
 
       <p>A show folder usually holds more than episodes — templates, shared assets, incoming audio. Only numbered episodes are ever used.</p>
       <p>Nothing about a session is stored. It is read back from the folder path, so renaming or moving a folder in the Finder cannot leave anything stale.</p>
+
+      <h3 id="voicemail">Voicemails</h3>
+      <p>Choose the <strong>Voicemail</strong> preset, drop the voicemails onto the window and click <strong>Process</strong>. The processed files go to the episode's <code>vm</code> folder, at -24 LUFS in mono. Select a row and press <strong>Return</strong> to name one; it takes exactly the name you type.</p>
+      <p>The preset applies to everything the next Process handles, so choose another one before you process clips. ClipHack forgets the selection when you quit. The week's prep makes the <code>vm</code> folder. If the episode has none, ClipHack says so and processes nothing. <strong>Trash Originals</strong> applies to voicemails too.</p>
 
       <h3 id="temporary-session">Temporary sessions</h3>
       <p>Sometimes a file has nothing to do with an episode: you just want it processed and on the Desktop. Choose <strong>Temporary Session</strong> from the session menu. The window title reads <em>Temporary Session</em>, with <em>Desktop</em> under it, and until you leave:</p>
@@ -829,7 +856,7 @@ clip-48knorm-clipped-3dB.wav</code></pre>
       <p>An output never overwrites a file already there: the new one takes a <code>(1)</code> name. Two clips in one batch that would get the same output name are told apart by a short tag in the second one's name. Names that differ only in capital letters, such as <code>Interview</code> and <code>interview</code>, count as the same name.</p>
 
       <h3>The uncut copy</h3>
-      <p>Each processed clip is also copied, uncut, into an <code>orig</code> folder beside it, under the same name, so a cut that goes wrong can be redone from the copy. A copy already there is never overwritten; the new one takes a <code>(1)</code> name. The show's clip skill takes only the files lying directly in <code>clips/</code>, so it never processes a copy; when it files a clip, it renames the clip's copy to match, keeping the cut in brackets — <code>13 - TRUMP - know more about inflation [1.13 to .55].wav</code>. The week's prep clears the copies out with the episode. A temporary session keeps no copies.</p>
+      <p>Each processed clip is also copied, uncut, into an <code>orig</code> folder beside it, under the same name, so a cut that goes wrong can be redone from the copy. A copy already there is never overwritten; the new one takes a <code>(1)</code> name. The show's clip skill takes only the files lying directly in <code>clips/</code>, so it never processes a copy; when it files a clip, it renames the clip's copy to match, keeping the cut in brackets — <code>13 - TRUMP - know more about inflation [1.13 to .55].wav</code>. The week's prep clears the copies out with the episode. A temporary session, and a voicemail, gets a copy only when you cut the file.</p>
       <p>A folder dropped onto the window adds everything in it but an <code>orig</code> folder's copies. Drop the <code>orig</code> folder itself to add one back.</p>
 
       <h3 id="damaged">Damaged files</h3>

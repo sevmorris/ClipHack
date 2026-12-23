@@ -19,12 +19,14 @@ nonisolated struct PlaybackItem: Sendable, Equatable {
     let loudness: Double?
     /// Length in seconds, from the file's header. nil until it has been read.
     let duration: TimeInterval?
+    /// Changes when the file's audio was replaced under the same name.
+    var revision = 0
 
     /// Whether `other` plays the same audio, whatever is known about it.
     /// Playback reopens a file only when this changes.
     func playsSameAudio(as other: PlaybackItem?) -> Bool {
         guard let other else { return false }
-        return url == other.url && channel == other.channel
+        return url == other.url && channel == other.channel && revision == other.revision
     }
 }
 
@@ -35,6 +37,22 @@ nonisolated struct PlaybackPair: Equatable, Sendable {
     let source: PlaybackItem
     let output: PlaybackItem?
     let audible: PlaybackSide
+    /// Where in the source the output starts, once it has been cut; nil while
+    /// the two share a timeline.
+    var outputStart: TimeInterval? = nil
+
+    /// `time` on this pair's side heard, as a time in the source.
+    func sourceTime(_ time: TimeInterval) -> TimeInterval {
+        audible == .output ? time + (outputStart ?? 0) : time
+    }
+
+    /// The same moment on this pair's side heard, or its start when the cut
+    /// left that moment out.
+    func time(atSourceTime time: TimeInterval) -> TimeInterval {
+        guard audible == .output, let outputStart else { return time }
+        let own = time - outputStart
+        return own >= 0 && own <= (output?.duration ?? .infinity) ? own : 0
+    }
 
     /// The pair for `file` as the detail pane shows it. The source is read
     /// from the Trash once it has been moved there.
@@ -60,15 +78,17 @@ nonisolated struct PlaybackPair: Equatable, Sendable {
             PlaybackItem(
                 url: $0,
                 channel: nil,
-                loudness: LoudnessMatch.heard(lufs: file.outputStats?.lufs, channels: file.outputFileInfo?.channelCount),
-                duration: file.outputFileInfo?.duration
+                loudness: LoudnessMatch.heard(lufs: file.outputCut == nil ? file.outputStats?.lufs : file.outputCut?.uncutLUFS, channels: file.outputFileInfo?.channelCount),
+                duration: file.outputFileInfo?.duration,
+                revision: file.outputRevision
             )
         }
         return PlaybackPair(
             fileID: file.id,
             source: source,
             output: output,
-            audible: output == nil || file.showingSource ? .source : .output
+            audible: output == nil || file.showingSource ? .source : .output,
+            outputStart: file.outputCut?.range.start
         )
     }
 

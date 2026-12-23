@@ -3,7 +3,9 @@ import UserNotifications
 
 enum NotificationService {
     static func showCompletionNotification(fileCount: Int) async {
-        guard fileCount > 0 else { return }
+        // The notification centre raises an exception in a process that is not
+        // an app, as the test runner is not.
+        guard fileCount > 0, Bundle.main.bundleURL.pathExtension == "app" else { return }
         let center = UNUserNotificationCenter.current()
 
         do {
