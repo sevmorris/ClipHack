@@ -4,6 +4,8 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.39.1] — 2026-12-23
+
 **Changed**
 - **The Clips preset sets the output folder**, as Voicemail does. While it is selected, processed files go to the episode's `clips` folder, whatever was chosen under **Output Dir**, and the choice comes back with another preset. If no episode is open, or the episode has no `clips` folder, ClipHack says so and processes nothing. A temporary session still uses its own folder.
 
