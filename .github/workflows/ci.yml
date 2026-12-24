@@ -23,8 +23,8 @@ jobs:
     #
     # xcode-27 because releases are built with Xcode 27 on the owner's Mac, and
     # the 26.3 legs never compile what ships: the macOS 27 SDK and Swift 6.4.
-    # Its image is macOS 27, the OS users move to next. GitHub calls it a public
-    # preview, with no uptime promise.
+    # Its image is macOS 27, the OS users move to next. Keep the pin at the Xcode
+    # release.sh uses, and check that the image still carries it.
     strategy:
       fail-fast: false
       matrix:
@@ -34,7 +34,7 @@ jobs:
           - os: macos-26
             xcode: '26.3'
           - os: xcode-27
-            xcode: '27.0'
+            xcode: '27.3'
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v7
@@ -45,7 +45,7 @@ jobs:
           # 26.3 on macos-15 and macos-26 (build 17C529). The project needs
           # Xcode 26-era Swift (nonisolated deinit, SWIFT_DEFAULT_ACTOR_ISOLATION)
           # that 16.x rejects; 26.1.1 hung launching the GUI test host on the
-          # runner, 26.3 does not. The xcode-27 leg runs 27.0, the release
+          # runner, 26.3 does not. The xcode-27 leg runs 27.3, the release
           # toolchain.
           xcode-version: ${{ matrix.xcode }}
 
