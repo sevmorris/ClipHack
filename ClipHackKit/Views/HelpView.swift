@@ -19,11 +19,8 @@ public struct HelpView: View {
                          destination: URL(string: "https://sevmorris.github.io/ClipHack/manual/")!)
                 }
                 section("Presets") {
-                    text("Presets save and recall all processing settings at once; only Clips and Voicemail change where processed files go. Five built-in presets are included:")
+                    text("Presets save and recall all processing settings at once; the two built-in ones also set where processed files go:")
                     VStack(alignment: .leading, spacing: 8) {
-                        definition("Zoom 48 kHz", "Like Broadcast Conform, but at 48 kHz, the rate Zoom's audio device runs at, so nothing is resampled on the way in.")
-                        definition("Broadcast Conform", "Broadcast clips (news, ads) played live into a Zoom call via Farrago/Loopback. Loudness normalized to -18 LUFS.")
-                        definition("Clean & Limit", "Minimal processing — high-pass at DC block + limiter only. Good for already well-produced sources that just need a safety ceiling.")
                         definition("Clips", "Clips for the show: mono at 44.1 kHz, loudness normalized to -24 LUFS. While this preset is selected, processed files go to the episode's clips folder.")
                         definition("Voicemail", "The same settings as Clips. Drop voicemails onto the window and process them. While this preset is selected, processed files go to the episode's vm folder. Choose Clips or another preset before you process clips; quitting clears the selection.")
                     }

@@ -381,7 +381,7 @@
       <ul>
         <li><strong>Enable High Fidelity Music Mode</strong> in Zoom's audio settings. This disables echo cancellation and noise suppression (which can mangle music and processed audio) and raises the bitrate ceiling to 192 kbps stereo. It's the single biggest quality improvement available.</li>
         <li><strong>Sample rate</strong> — Zoom's driver is fixed at 48 kHz. If you're feeding it 44.1 kHz audio, Core Audio will resample it. This resampling is transparent and high quality, but if you want to eliminate it entirely, export at 48 kHz.</li>
-        <li><strong>Input levels</strong> — Zoom's AGC will try to normalize your input level. Keep your clip levels healthy (not hot, not whisper-quiet) so the AGC has less reason to intervene. ClipHack's loudness normalization and limiting handle this: the <strong>Broadcast Conform</strong> preset targets −18 LUFS, which leaves enough headroom to play through a typical Zoom gain stage without triggering compression.</li>
+        <li><strong>Input levels</strong> — Zoom's AGC will try to normalize your input level. Keep your clip levels healthy (not hot, not whisper-quiet) so the AGC has less reason to intervene. ClipHack's loudness normalization and limiting handle this: a Loudness Norm target of −18 LUFS leaves enough headroom to play through a typical Zoom gain stage without triggering compression.</li>
         <li><strong>Disable "Automatically adjust microphone volume"</strong> in Zoom's audio settings when using a virtual device — otherwise Zoom will fight with your carefully prepared levels.</li>
       </ul>
     </section>
