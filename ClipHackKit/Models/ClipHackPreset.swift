@@ -72,7 +72,22 @@ struct ClipHackPreset: Identifiable, Codable, Equatable {
                 outputDirectoryPath: nil
             )
         ),
-        // Listener voicemails, dropped in: mono at the show's own clip level.
+        // The show's own clips: mono at the level its session is mixed at.
+        ClipHackPreset(
+            id: UUID(uuidString: "00000000-0000-0000-0000-000000000006")!,
+            name: "Clips",
+            settings: ClipHackSettings(
+                sampleRate: .s44100,
+                limitDb: -1.0,
+                hpfCutoff: .standard,
+                loudnormEnabled: true,
+                loudnormTarget: -24.0,
+                stereoOutput: false,
+                channel: .left,
+                outputDirectoryPath: nil
+            )
+        ),
+        // Listener voicemails, dropped in: processed as Clips are.
         // While it is selected, output goes to the episode's vm folder.
         ClipHackPreset(
             id: voicemailID,
