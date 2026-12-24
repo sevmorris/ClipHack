@@ -357,12 +357,13 @@ fi
 
 # ── CI gate ───────────────────────────────────────────────────────────────────
 # Refuse to cut a release from a commit CI has already failed, and never wait for
-# CI. The sibling scripts also stop while a run is unfinished; this one says so
-# and carries on. That is the owner's decision, for ClipHack alone, on
-# 2026-12-23: the runs were spending 45 to 75 minutes in GitHub's queue, and the
-# test suite below still runs on this Mac before anything is built. What it gives
-# up is the macOS versions this Mac does not have, which only CI covers; a
-# failure there now shows up after the release. Don't port the wait back in.
+# CI: a run with no result yet gets a warning, and the release carries on. That is
+# the owner's decision, for ClipHack on 2026-12-23 and for every app the next day.
+# Until then an unfinished run stopped the release too, and runs were spending 45
+# to 75 minutes, or a whole night, in GitHub's queue. The test suite below still
+# runs on this Mac before anything is built. What it gives up is the macOS
+# versions this Mac does not have, which only CI covers; a failure there now shows
+# up after the release, so look at the run then. Don't put the wait back in.
 #
 # This sits at the end of preflight deliberately: everything below mutates or
 # costs real time — the test suite runs, the version is bumped and committed, a
@@ -384,7 +385,8 @@ fi
 # Multiple CI runs can exist for one SHA (a pull_request run and a push run, for
 # instance). The most recent by created_at wins.
 #
-# Ported from WaxOnWaxOff's release.sh, the reference, on 2026-12-05.
+# The same block in every sibling release.sh with a CI workflow, apart from the
+# name of the repository variable. Change them together.
 RELEASE_SHA=$(git rev-parse HEAD)
 step "Verifying CI for $RELEASE_SHA"
 
@@ -406,11 +408,11 @@ else
         # job ends, so one macOS can have failed while another still waits for a
         # runner, and a cancelled run says only that. Nor does "failure" mean a
         # test failed: when GitHub has no Mac to give a job, it cancels the job
-        # and concludes the run a failure. All five runs around 1.41.0 ended that
-        # way on 2026-12-24, with every job that ran green. The jobs tell these
-        # apart. One that never got a runner is cancelled with no runner and no
-        # steps; one cut off part-way has both, and still counts as a failure
-        # when the run says so.
+        # and concludes the run a failure. ClipHack's five runs around its 1.41.0
+        # all ended that way on 2026-12-24, with every job that ran green. The
+        # jobs tell these apart. One that never got a runner is cancelled with no
+        # runner and no steps; one cut off part-way has both, and still counts as
+        # a failure when the run says so.
         if ! CI_JOBS=$(gh api "repos/${SOURCE_REPO}/actions/runs/${CI_RUN_ID}/jobs?per_page=100" \
                 --jq 'def names: map(.name) | join(", ");
                       def no_runner: .conclusion == "cancelled"
