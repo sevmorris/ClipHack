@@ -269,7 +269,7 @@ Releases are made from `main` with `./release.sh <version>`. The script publishe
 2. Stops if the working tree is not clean, if the branch is not `main`, or if `origin/main` has commits that are not in the branch. It fetches the remote's tags, and stops if the version is already tagged or released, or is lower than the highest tag.
 3. Runs `scripts/check-shared.sh`. This compares the files marked "Shared verbatim across the sibling app repos" (`tools/dmg/`, `FFmpegProcess.swift`, `SelfUpdater.swift`, and the script itself) with the sibling repositories.
 4. Stops if there is no `release-notes/v<version>.md`. Use `--generated-notes` to use commit subjects instead. Write the CHANGELOG entry first, and put the same text in the notes file.
-5. Stops unless the CI run (`.github/workflows/ci.yml`) for the commit being released has finished and passed. Push the commit and let CI finish first. `--allow-red-ci` releases anyway, with a warning.
+5. Stops if the CI run (`.github/workflows/ci.yml`) for the commit being released has failed, or if one of its jobs has. It does not wait for a run that is not finished: it gives a warning and continues. `--allow-red-ci` releases after a failure too, with a warning.
 6. Fetches FFmpeg and yt-dlp, then runs the tests. `--skip-tests` skips them, for an emergency release only.
 7. Changes the version and build number, builds, and signs yt-dlp, FFmpeg, the framework, and the app.
 8. Reads the minimum macOS from the built app, notarizes and staples the app, builds the DMG with its installer window, signs, notarizes and staples the DMG, and checks the mounted DMG.

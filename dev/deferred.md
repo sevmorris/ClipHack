@@ -5,19 +5,6 @@ up cold. Mirrors the same file in WaxOnWaxOff.
 
 ## Release process
 
-- **`release.sh` has no CI gate.** WaxOnWaxOff's equivalent queries GitHub
-  Actions for the release SHA and refuses to publish unless CI concluded
-  success, with an explicit `--allow-red-ci` override. It filters on the
-  workflow's *path* rather than its name, so renaming `ci.yml`'s `name:` cannot
-  silently defeat it, and it treats every degenerate case — `gh` unauthenticated,
-  query failure, no run for the commit, run unfinished — as a failure. ClipHack
-  publishes regardless of CI state; releases are currently gated only by whoever
-  is running the script remembering to look. Porting it is roughly 40 lines.
-
-  Worth knowing why that gate exists: WaxOnWaxOff shipped 2.8.0 with a
-  completely unbuildable test suite. CI caught it and went red, and the release
-  went out anyway.
-
 - **`release.sh` was considered for the shared-file treatment and declined.**
   (Measured when there were three app repos; there are nine now, each with its
   own copy, kept in step by the `release-standards` skill and its audit rather
