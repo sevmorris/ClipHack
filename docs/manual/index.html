@@ -433,7 +433,7 @@
       <p>Below the waveform, the loudness stats for the side on show: RMS, PEAK, CREST, LUFS and FLOOR. They wrap onto a second row when the pane is too narrow for them. Drag the line between the file list and the waveform to widen either one.</p>
 
       <h3 id="signal-chain">Signal Chain (bottom)</h3>
-      <p>The processing, as a row of cards in the order it runs, with an arrow from each to the next: <strong>HIGH PASS</strong> (DC, 40 or 80), <strong>DYNAMIC LEVELING</strong> (a switch, and a STRENGTH knob from Gentle to Aggressive), <strong>LOUDNESS NORM</strong> (a switch, and a TARGET knob in LUFS), <strong>LIMITER</strong> (the ceiling, from −6 to −1 dB), and <strong>OUTPUT</strong>, which sums up what comes out: a 24-bit WAV at the panel's sample rate, in stereo or one named channel. A card whose stage is off is grey, and its knob is faded. See the <a href="#pipeline">Processing Pipeline</a> for what each stage does.</p>
+      <p>The processing, as a row of cards in the order it runs, with an arrow from each to the next: <strong>HIGH PASS</strong> (DC, 40 or 80), <strong>LEVELING</strong> (OFF, LOUD SPOTS or DYNAMIC, and a knob for the one chosen: ABOVE TYPICAL, from +2 to +8 LU, or STRENGTH, from Gentle to Aggressive), <strong>LOUDNESS NORM</strong> (a switch, and a TARGET knob in LUFS), <strong>LIMITER</strong> (the ceiling, from −6 to −1 dB), and <strong>OUTPUT</strong>, which sums up what comes out: a 24-bit WAV at the panel's sample rate, in stereo or one named channel. A card whose stage is off is grey, and its knob is faded. See the <a href="#pipeline">Processing Pipeline</a> for what each stage does.</p>
       <p>Turn a knob by dragging up or down, by scrolling over it, or by clicking it and using the arrow keys. Point at any control for a description.</p>
 
       <h3>Settings Panel (right)</h3>
@@ -669,7 +669,7 @@ Mamdani_on_Jeffries.m4a
     <!-- PIPELINE -->
     <section id="pipeline">
       <h2>Processing Pipeline</h2>
-      <p>The high-pass filter and the final limiter always run. Resampling and channel extraction run only when the file needs them, and Dynamic Leveling and Loudness Norm only when they are on. Stages run in this order:</p>
+      <p>The high-pass filter and the final limiter always run. Resampling and channel extraction run only when the file needs them, and Leveling and Loudness Norm only when they are on. Stages run in this order:</p>
 
       <ol class="pipeline">
         <li>
@@ -692,8 +692,8 @@ Mamdani_on_Jeffries.m4a
         </li>
         <li>
           <div>
-            <strong>Dynamic Leveling <span class="tag">optional</span></strong>
-            <span>Bidirectional dynamic normalization via <code>dynaudnorm</code>. Corrects inconsistent levels within a clip by applying upward gain to quiet sections and attenuating peaks. Uses mirror padding to ensure perfect boundary gain at the start and end of the file.</span>
+            <strong>Leveling <span class="tag">optional</span></strong>
+            <span>One of two levelers. Loud Spots only turns down: it finds the clip's typical speech level and lowers each stretch well above it to a line, leaving the rest as it was. Dynamic Leveling works both ways, via <code>dynaudnorm</code>: it corrects inconsistent levels within a clip by applying upward gain to quiet sections and attenuating peaks, and uses mirror padding to ensure perfect boundary gain at the start and end of the file.</span>
           </div>
         </li>
         <li>
@@ -764,21 +764,36 @@ Mamdani_on_Jeffries.m4a
         </tbody>
       </table>
 
-      <h3 id="leveling">Dynamic Leveling</h3>
+      <h3 id="leveling">Leveling</h3>
       <table class="settings-table">
         <thead>
           <tr><th>Setting</th><th>Range</th><th>Description</th></tr>
         </thead>
         <tbody>
           <tr>
-            <td>Dynamic Leveling</td>
-            <td>on / off</td>
-            <td>Enables bidirectional dynamic normalization (dynaudnorm). Best for inconsistent sources.</td>
+            <td>Leveling</td>
+            <td>Off · Loud Spots · Dynamic</td>
+            <td>Which leveler runs, if any. Only one runs at a time. Off by default.</td>
+          </tr>
+          <tr>
+            <td>Loud Spots</td>
+            <td>choice</td>
+            <td>Turns down only the stretches well above the clip's typical speech level, such as a laugh or a shout. Nothing is ever turned up. Best for a solo voice or an interview with a few loud moments. A clip under 3 seconds passes through unchanged. See <a href="theory.html#loud-spots">Theory of Operation</a>.</td>
+          </tr>
+          <tr>
+            <td>Above Typical</td>
+            <td>+2 to +8 LU</td>
+            <td>For Loud Spots: how far above the typical level a stretch can go before it is turned down to that line. The default is +4. A lower value changes more of the clip.</td>
+          </tr>
+          <tr>
+            <td>Dynamic</td>
+            <td>choice</td>
+            <td>Bidirectional dynamic normalization (dynaudnorm). Best for sources whose voices are at inconsistent levels. On a solo voice with pauses it can pump, as the room tone rises in each pause; use Loud Spots there. See <a href="theory.html#leveling">Theory of Operation</a>.</td>
           </tr>
           <tr>
             <td>Strength</td>
             <td>Gentle · Low · Medium · High · Aggressive</td>
-            <td>Controls the maximum gain and speed of the leveler, from +6 dB of gain at Gentle to +15 dB at Aggressive. Stronger settings react faster and apply more correction.</td>
+            <td>For Dynamic: the maximum gain and speed of the leveler, from +6 dB of gain at Gentle to +15 dB at Aggressive. Stronger settings react faster and apply more correction.</td>
           </tr>
         </tbody>
       </table>

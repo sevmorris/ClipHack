@@ -297,6 +297,7 @@
     <a href="#zoom">Zoom &amp; Audio Quality</a>
     <a class="section-head" href="#">Processing</a>
     <a href="#overview">Pipeline Overview</a>
+    <a href="#loud-spots">Loud Spots</a>
     <a href="#leveling">Dynamic Leveling</a>
     <a href="#loudnorm">EBU R128 / loudnorm</a>
     <a href="#limiter">Brick-Wall Limiter</a>
@@ -331,14 +332,14 @@
           <div class="chain-arrow">→</div>
           <div class="chain-node">High-Pass + Phase<br><span style="font-size:0.75rem;font-weight:400;">HPF + 200 Hz allpass</span></div>
           <div class="chain-arrow">→</div>
-          <div class="chain-node optional">Dynamic Leveling<br><span style="font-size:0.75rem;font-weight:400;">bidirectional dynaudnorm</span></div>
+          <div class="chain-node optional">Leveling<br><span style="font-size:0.75rem;font-weight:400;">Loud Spots or Dynamic (dynaudnorm)</span></div>
           <div class="chain-arrow">→</div>
           <div class="chain-node optional">Loudnorm<br><span style="font-size:0.75rem;font-weight:400;">two-pass EBU R128</span></div>
           <div class="chain-arrow">→</div>
           <div class="chain-node">Limiter</div>
         </div>
       </div>
-      <p style="font-size:0.85rem;color:var(--muted);">Dashed border = optional stage. The high-pass filter and the brick-wall limiter always run; resampling runs only when the source is at another rate. Each stage up to Dynamic Leveling writes an intermediate 32-bit float WAV that the next stage reads fresh; loudness normalization's second pass and the limiter share the final pass. Output: 24-bit WAV at the configured sample rate.</p>
+      <p style="font-size:0.85rem;color:var(--muted);">Dashed border = optional stage. The high-pass filter and the brick-wall limiter always run; resampling runs only when the source is at another rate. Each stage up to leveling writes an intermediate 32-bit float WAV that the next stage reads fresh; loudness normalization's second pass and the limiter share the final pass. Output: 24-bit WAV at the configured sample rate.</p>
     </section>
 
     <!-- ORIGIN -->
@@ -389,8 +390,26 @@
     <!-- OVERVIEW -->
     <section id="overview">
       <h2>Overview</h2>
-      <p>ClipHack is a thin orchestration layer over FFmpeg. It builds filter chains, runs FFmpeg subprocesses, and manages temp files. There is no custom audio DSP in the app — all signal processing is done by FFmpeg's bundled filters.</p>
-      <p>The pipeline is strictly sequential. Resampling, channel extraction, the high-pass filter and Dynamic Leveling each write an intermediate WAV to a temp directory, which becomes the input for the next stage, so each starts from a file that is already complete. The last FFmpeg run applies loudness normalization's gain and the limiter together and writes the output.</p>
+      <p>ClipHack is a thin orchestration layer over FFmpeg. It builds filter chains, runs FFmpeg subprocesses, and manages temp files. All signal processing is done by FFmpeg's bundled filters. The one thing ClipHack works out for itself is Loud Spots' gain curve, which FFmpeg then applies.</p>
+      <p>The pipeline is strictly sequential. Resampling, channel extraction, the high-pass filter and leveling each write an intermediate WAV to a temp directory, which becomes the input for the next stage, so each starts from a file that is already complete. The last FFmpeg run applies loudness normalization's gain and the limiter together and writes the output.</p>
+    </section>
+
+    <!-- LOUD SPOTS -->
+    <section id="loud-spots">
+      <h2>Loud Spots</h2>
+      <p>Loud Spots is leveling that only turns down. It finds the stretches of a clip whose short-term loudness is well above the clip's typical speech level, such as a laugh or a shout, and lowers each one to a line a set distance above that level. The audio below the line leaves the stage sample for sample as it came in. It is one of the LEVELING card's three choices, and an alternative to <a href="#leveling">Dynamic Leveling</a>: only one of them runs. WaxOn/WaxOff has the same leveler.</p>
+      <p>It suits a solo voice or an interview that is even but for a few moments. Dynamic Leveling would bring those down too, but it also lifts everything quiet, including the room tone in each pause.</p>
+
+      <h3>How it works</h3>
+      <ol>
+        <li><strong>Measure.</strong> One pass of FFmpeg's <code>ebur128</code> filter reports short-term loudness (K-weighted, over 3 s) every 100 ms, with momentary and integrated loudness.</li>
+        <li><strong>Find typical.</strong> A 100 ms step counts as speech when its short-term loudness is within 20 LU of the integrated loudness and its momentary loudness is above −70 LUFS. Typical is the <em>median</em> of those steps. Integrated loudness is an energy average, which one loud stretch pulls up; the median moves only when most of the clip does.</li>
+        <li><strong>Draw the line.</strong> The line is typical plus <strong>ABOVE TYPICAL</strong> (+2 to +8 LU, +4 by default). Each step above it gets a cut equal to how far above it is, and every other step gets none.</li>
+        <li><strong>Hold through silence.</strong> A silent step takes the cut of the speech on either side of it, so a pause inside a loud stretch stays down with it and does not pump.</li>
+        <li><strong>Shape the curve.</strong> Each cut starts a second before its stretch and holds a second after it, and a Gaussian (σ = 0.5 s) smooths the steps away. It works like a slow hand on a fader rather than a compressor: it follows 3 s loudness, not syllables.</li>
+        <li><strong>Apply it.</strong> ClipHack writes the curve as a 1 kHz control signal, and FFmpeg multiplies the audio by it with <code>amultiply</code>. Every channel takes the same gain, so the stereo image does not move.</li>
+      </ol>
+      <p>A clip under 3 seconds, or with no speech above the gates, has nothing to level against and passes through unchanged. So does one with nothing above the line.</p>
     </section>
 
     <!-- LEVELING -->
@@ -400,7 +419,7 @@
       <p>ClipHack uses the FFmpeg <code>dynaudnorm</code> (Dynamic Audio Normalizer) filter for this stage. It is particularly effective for recordings with significant volume variations, such as a field interview where one speaker is further from the mic than the other.</p>
 
       <h3>Bidirectional processing</h3>
-      <p><code>dynaudnorm</code> is "bidirectional" because it uses a lookahead window to analyze upcoming audio before applying gain. This allows it to smoothly transition between gain levels without the pumping or breathing artifacts common in traditional hardware compressors or AGV (Automatic Gain Control) circuits.</p>
+      <p><code>dynaudnorm</code> is "bidirectional" because it uses a lookahead window to analyze upcoming audio before applying gain. This allows it to smoothly transition between gain levels without the abrupt pumping common in traditional hardware compressors or AGC (Automatic Gain Control) circuits. It still lifts whatever is quiet, so on a solo voice with long pauses the room tone rises in each one. For that, use <a href="#loud-spots">Loud Spots</a>.</p>
 
       <h3>Strength mapping</h3>
       <p>The STRENGTH knob in the signal chain runs from 0.0 to 1.0 underneath, shown as Gentle, Low, Medium, High and Aggressive. It maps to three key <code>dynaudnorm</code> parameters:</p>
@@ -425,12 +444,12 @@
         <li><strong>Analysis pass</strong> — FFmpeg's <code>loudnorm</code> filter measures the integrated loudness and the true peak of the clip</li>
         <li><strong>Normalization pass</strong> — ClipHack applies the target minus the measured loudness as one gain, in the same FFmpeg run as the limiter</li>
       </ol>
-      <p>The whole clip moves by the same amount, so its dynamics and stereo image stay as they were. An uneven clip stays uneven: that is what <a href="#leveling">Dynamic Leveling</a> is for.</p>
+      <p>The whole clip moves by the same amount, so its dynamics and stereo image stay as they were. An uneven clip stays uneven: that is what <a href="#loud-spots">Loud Spots</a> and <a href="#leveling">Dynamic Leveling</a> are for.</p>
       <p><code>loudnorm</code> can apply the gain itself, and up to 1.36.2 it did. But it treats a constant gain as a request. When the gain would put a peak past the ceiling, or the loudness range is over 20 LU, it raises the quiet parts and lowers the loud ones instead. ClipHack now uses it only as a meter. A clip that already got one gain comes out the same as before.</p>
 
       <h3>Interaction with the limiter</h3>
       <p>Loudness normalization runs before the limiter, which takes care of any peak that the gain pushes over the ceiling. At sensible targets (−16 to −23 LUFS) most broadcast clips have none. A quiet clip with sharp peaks does, such as speech with applause or a door slam. Then only those peaks are turned down, and the rest of the clip keeps its gain.</p>
-      <p>Turning peaks down takes some loudness with it, so such a clip can land under the target. Speech whose peaks would be 3 dB over came out 0.3 LU under. A quiet voice with loud claps came out about 2 LU under. A lower target, or Dynamic Leveling, leaves the limiter less to do.</p>
+      <p>Turning peaks down takes some loudness with it, so such a clip can land under the target. Speech whose peaks would be 3 dB over came out 0.3 LU under. A quiet voice with loud claps came out about 2 LU under. A lower target, Loud Spots or Dynamic Leveling leaves the limiter less to do.</p>
 
       <h3>Target selection</h3>
       <ul>
@@ -476,7 +495,7 @@
       <p>EBU Tech 3341 defines <em>short-term loudness</em> as the loudness of a sliding 3-second window: the same K-weighting as integrated loudness, with no gating. The stats pass builds it from the 100 ms steps that make up the gating blocks. It keeps each step's K-weighted energy, summed over the channels, and 30 steps in a row make one window, so there is a window every 100 ms. On the same audio each window agrees with the short-term figure from FFmpeg's <code>ebur128</code> to within a twentieth of a LU. A clip shorter than 3 seconds has no full window, and so no short-term loudness.</p>
       <p>The file is divided into about 500 buckets, and each takes the loudest window centred in it. A bucket that no window is centred in, such as those in the first and last second and a half, takes the nearest. The ▼ is on the bucket that holds the loudest window of all, and a click plays from where that window starts.</p>
       <p>The colour is a bucket's short-term loudness minus the file's integrated loudness, from −12 to +6 LU, held at each end. It is relative so that a clip at −30 LUFS and one at −16 LUFS both use the whole scale: what it shows is where a file departs from its own level. The scale goes from blue through violet and magenta to red in light mode, or to orange and yellow in dark mode, and its lightness changes steadily too, darkening toward loud on a light background and brightening on a dark one. The order therefore reads by lightness alone, in colour-blind vision or in greyscale.</p>
-      <p>A fixed gain moves short-term and integrated loudness together, so it leaves the colours as they were. What changes them is processing that moves some parts of a clip more than others: <a href="#leveling">Dynamic Leveling</a>, and the limiter where it engages.</p>
+      <p>A fixed gain moves short-term and integrated loudness together, so it leaves the colours as they were. What changes them is processing that moves some parts of a clip more than others: <a href="#loud-spots">Loud Spots</a>, <a href="#leveling">Dynamic Leveling</a>, and the limiter where it engages.</p>
 
       <h3>Noise floor warning</h3>
       <p>When the noise floor is high relative to the speech content, the gating algorithm may include noise frames in the loudness measurement, making the result artificially high. ClipHack detects this condition and shows a warning badge on the file. The measurement is still displayed — it's just flagged as potentially unreliable.</p>

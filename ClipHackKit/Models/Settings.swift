@@ -81,6 +81,12 @@ struct ClipHackSettings: Codable, Equatable, Sendable {
     var hpfCutoff: HPFCutoff = .standard
     var dynamicLevelingEnabled: Bool = false
     var dynamicLevelingAmount: Double = 0.5
+    /// Loud Spots: turns down stretches well above the clip's typical speech
+    /// level, and nothing else. See `LoudSpotLeveler`.
+    var loudSpotsEnabled: Bool = false
+    /// How far above typical, in LU, a stretch may be before Loud Spots turns
+    /// it down. Kept within `LoudSpotLeveler.thresholdRange`.
+    var loudSpotsThreshold: Double = LoudSpotLeveler.defaultThreshold
     var loudnormEnabled: Bool = false
     var loudnormTarget: Double = -18.0
     var stereoOutput: Bool = false
@@ -116,6 +122,31 @@ struct ClipHackSettings: Codable, Equatable, Sendable {
     func save() {
         guard let data = try? JSONEncoder().encode(self) else { return }
         Self.store.set(data, forKey: Self.storageKey)
+    }
+}
+
+extension ClipHackSettings {
+    /// The leveling stage's three choices. The two levelers are stored as
+    /// separate settings, so settings and presets saved before Loud Spots keep
+    /// their Dynamic Leveling, but only one runs: Dynamic Leveling already
+    /// turns loud stretches down.
+    enum Leveling: String, CaseIterable, Sendable {
+        case off
+        case loudSpots
+        case dynamic
+    }
+
+    /// `nonisolated` because AudioProcessor, an actor, reads it per job.
+    nonisolated var leveling: Leveling {
+        get {
+            if dynamicLevelingEnabled { return .dynamic }
+            if loudSpotsEnabled { return .loudSpots }
+            return .off
+        }
+        set {
+            dynamicLevelingEnabled = newValue == .dynamic
+            loudSpotsEnabled = newValue == .loudSpots
+        }
     }
 }
 
@@ -156,6 +187,8 @@ extension ClipHackSettings {
             hpfCutoff:              try c.decodeIfPresent(HPFCutoff.self,   forKey: .hpfCutoff)              ?? d.hpfCutoff,
             dynamicLevelingEnabled: try c.decodeIfPresent(Bool.self,        forKey: .dynamicLevelingEnabled) ?? d.dynamicLevelingEnabled,
             dynamicLevelingAmount:  try c.decodeIfPresent(Double.self,      forKey: .dynamicLevelingAmount)  ?? d.dynamicLevelingAmount,
+            loudSpotsEnabled:       try c.decodeIfPresent(Bool.self,        forKey: .loudSpotsEnabled)       ?? d.loudSpotsEnabled,
+            loudSpotsThreshold:     try c.decodeIfPresent(Double.self,      forKey: .loudSpotsThreshold)     ?? d.loudSpotsThreshold,
             loudnormEnabled:        try c.decodeIfPresent(Bool.self,        forKey: .loudnormEnabled)        ?? d.loudnormEnabled,
             loudnormTarget:         try c.decodeIfPresent(Double.self,      forKey: .loudnormTarget)         ?? d.loudnormTarget,
             stereoOutput:           try c.decodeIfPresent(Bool.self,        forKey: .stereoOutput)           ?? d.stereoOutput,

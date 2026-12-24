@@ -18,6 +18,7 @@ ClipHack is an internal tool. It prepares third-party audio clips (for example: 
 ## Primary Features
 
 * **High pass filter:** The filter has three fixed cutoffs: 20 Hz (DC block), 40 Hz, or 80 Hz. The filter operates with all-pass phase rotation. This is always active.
+* **Loud Spots:** The tool finds the typical speech level of a clip. It decreases the level of each stretch that is much louder, for example a laugh or a shout. It never increases the level. You can use Loud Spots or dynamic leveling, but not the two together.
 * **Dynamic leveling:** The tool uses `dynaudnorm` for bidirectional leveling. This makes the audio level of different speakers consistent. It uses mirror padding to stop boundary artifacts.
 * **Loudness normalization:** The tool does a two-pass EBU R128 normalization. You set the target level (for example, -18 LUFS). The tool applies one gain to the whole clip. If the gain pushes a peak over the ceiling, the limiter decreases only that peak. A clip with many such peaks can be quieter than the target.
 * **Peak control:** The tool applies a brick-wall limiter at the native sample rate, holding sample peaks at the ceiling you set (from -6 dB to -1 dB).
@@ -284,7 +285,7 @@ ClipHack operates this sequence in floating point, thus a peak above full scale 
 1. **Resampling:** It changes the sample rate to 44.1 kHz or 48 kHz.
 2. **Channel management:** It extracts a mono signal or forces a stereo signal.
 3. **High-pass filter and phase rotation:** It always applies these functions.
-4. **Dynamic leveling:** It can apply bidirectional compression (this is optional).
+4. **Leveling:** It can apply Loud Spots or bidirectional dynamic leveling (this is optional).
 5. **Loudness normalization:** It can apply one gain to the whole clip (this is optional).
 6. **Peak limiting:** It always applies this function.
 

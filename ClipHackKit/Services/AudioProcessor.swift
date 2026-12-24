@@ -171,7 +171,15 @@ actor AudioProcessor {
 
         try Task.checkCancellation()
 
-        if settings.dynamicLevelingEnabled {
+        switch settings.leveling {
+        case .off:
+            break
+        case .loudSpots:
+            currentURL = try await levelLoudSpots(
+                hpURL, work: work, stem: stem, tools: tools, sampleRate: sr, channels: outputChannels
+            )
+            try Task.checkCancellation()
+        case .dynamic:
             let dynLevelURL = work.appendingPathComponent("\(stem)_dynleveled.wav")
             let dynFilter = dynamicLevelingFilter(amount: settings.dynamicLevelingAmount)
             // Measured on the high pass's WAV, never on the source: the trim
@@ -286,6 +294,59 @@ actor AudioProcessor {
             outputDuration: outputDuration,
             endsEarly: SourceEnd.isCutShort(input)
         )
+    }
+
+    /// Runs Loud Spots over `input` and returns the leveled intermediate, or
+    /// `input` itself when there is nothing to turn down, or nothing to measure:
+    /// a clip shorter than 3 s, or one that holds no speech.
+    /// One `ebur128` pass measures the clip; `amultiply` applies the curve from
+    /// a 1 kHz control signal that FFmpeg resamples to the audio's rate. Every
+    /// channel takes the same gain, so the image holds.
+    private func levelLoudSpots(
+        _ input: URL, work: URL, stem: String, tools: FFmpegManager.Paths, sampleRate sr: Int, channels: Int
+    ) async throws -> URL {
+        // Measured on the high pass's WAV, never on the source, whose own claim
+        // can be a guess.
+        let duration = try await getAudioDuration(exe: tools.ffprobe, url: input)
+        let threshold = min(max(settings.loudSpotsThreshold, LoudSpotLeveler.thresholdRange.lowerBound),
+                            LoudSpotLeveler.thresholdRange.upperBound)
+        let output = try await FFmpegRunner.captureStdout(exe: tools.ffmpeg, args: [
+            "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", input.path, "-af", LoudSpotLeveler.measureFilter,
+            "-f", "null", "/dev/null"
+        ])
+        try Task.checkCancellation()
+
+        guard let measurement = LoudSpotLeveler.parse(output),
+              let curve = LoudSpotLeveler.curve(for: measurement, threshold: threshold),
+              !curve.isUnity else { return input }
+
+        let gainURL = work.appendingPathComponent("\(stem)_loudspots_gain.f32")
+        try LoudSpotLeveler.f32leData(LoudSpotLeveler.controlSignal(curve, duration: duration))
+            .write(to: gainURL)
+        let leveledURL = work.appendingPathComponent("\(stem)_loudspots.wav")
+        // The one gain, copied to as many channels as the clip has. `C` is a
+        // count with no layout: a clip that kept more than two can have any.
+        let spread = "pan=\(channels)C|" + (0..<channels).map { "c\($0)=c0" }.joined(separator: "|")
+        try await FFmpegRunner.run(exe: tools.ffmpeg, args: [
+            "-nostdin", "-hide_banner", "-loglevel", "error", "-y",
+            "-i", input.path,
+            "-f", "f32le", "-ar", "\(LoudSpotLeveler.controlRate)", "-ch_layout", "mono", "-i", gainURL.path,
+            "-filter_complex", "[1:a]aresample=\(sr),\(LoudSpotLeveler.unitySnap),\(spread)[gain];[0:a][gain]amultiply",
+            "-ar", "\(sr)", "-ac", "\(channels)"
+        ] + FFmpegFilters.scaledRemix + ["-c:a", "pcm_f32le"] + FFmpegFilters.wavMuxerOptions + [leveledURL.path])
+
+        // amultiply ends with the shorter input, and the control signal is
+        // written a second longer than the audio, so the result should be
+        // exactly as long as what went in. Hold it to that.
+        let leveledDuration = try await getAudioDuration(exe: tools.ffprobe, url: leveledURL)
+        guard abs(leveledDuration - duration) < 0.01 else {
+            throw ProcessingError.ffmpegFailed(
+                code: -1,
+                message: String(format: "Loud Spots wrote %.3f s of a %.3f s clip", leveledDuration, duration)
+            )
+        }
+        return leveledURL
     }
 
     private func allocateOutput(

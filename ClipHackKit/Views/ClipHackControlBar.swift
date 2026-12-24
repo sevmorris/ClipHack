@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// ClipHack's processing stages, left to right in the order `AudioProcessor`
-/// runs them: the high-pass and its phase rotation, dynamic leveling, loudness
-/// normalization, the limiter, and the file it writes. Resampling and taking
+/// runs them: the high-pass and its phase rotation, leveling (Loud Spots or
+/// Dynamic Leveling), loudness normalization, the limiter, and the file it writes. Resampling and taking
 /// one channel come first in the processor, and are set with the output in
 /// the settings panel, which the Output card reports.
 struct ClipHackControlBar: View {
@@ -28,21 +28,44 @@ struct ClipHackControlBar: View {
 
             SignalFlowArrow()
 
-            SignalChainStage(isActive: settings.dynamicLevelingEnabled) {
-                SignalChainSwitchCell(
-                    label: "DYNAMIC\nLEVELING",
-                    caption: "Lifts quiet voices, tames loud ones",
-                    help: "Bidirectional dynaudnorm: lifts quiet voices and tames loud ones. Audition the output before editing.",
-                    isOn: $viewModel.settings.dynamicLevelingEnabled
+            SignalChainStage(isActive: settings.leveling != .off) {
+                SignalChainChoiceCell(
+                    label: "LEVELING",
+                    options: [
+                        .init(choice: .off, title: "OFF",
+                              caption: "Levels left as they are",
+                              help: "No leveling: the clip's level changes pass through."),
+                        .init(choice: .loudSpots, title: "LOUD SPOTS",
+                              caption: "Turns down only what stands out",
+                              help: "Turns down only the stretches well above the clip's typical speech level, such as a laugh or a shout. Nothing is ever turned up, and everything below the line is left as it was. A clip under 3 seconds passes through unchanged."),
+                        .init(choice: .dynamic, title: "DYNAMIC",
+                              caption: "Lifts quiet voices, tames loud ones",
+                              help: "Lifts quiet voices and tames loud ones (dynaudnorm), for panels and Q&As with uneven levels. On a solo voice with pauses it can pump: the room tone rises in each pause. Use Loud Spots instead."),
+                    ],
+                    selection: $viewModel.settings.leveling
                 )
-                SignalChainKnobCell(
-                    label: "STRENGTH",
-                    valueLabel: Self.strengthLabel(settings.dynamicLevelingAmount),
-                    value: $viewModel.settings.dynamicLevelingAmount,
-                    step: 0.125,
-                    enabled: settings.dynamicLevelingEnabled,
-                    help: "Max gain: Gentle +6 dB · Aggressive +15 dB. Audition the output before editing."
-                )
+                if settings.leveling == .dynamic {
+                    SignalChainKnobCell(
+                        label: "STRENGTH",
+                        valueLabel: Self.strengthLabel(settings.dynamicLevelingAmount),
+                        value: $viewModel.settings.dynamicLevelingAmount,
+                        step: 0.125,
+                        help: "Max gain: Gentle +6 dB · Aggressive +15 dB. Audition the output before editing."
+                    )
+                } else {
+                    SignalChainKnobCell(
+                        label: "ABOVE TYPICAL",
+                        valueLabel: String(format: "+%.0f LU", settings.loudSpotsThreshold),
+                        caption: "Lower does more",
+                        value: Binding(
+                            get: { Self.fraction(settings.loudSpotsThreshold, in: LoudSpotLeveler.thresholdRange) },
+                            set: { viewModel.settings.loudSpotsThreshold = Self.value(at: $0, in: LoudSpotLeveler.thresholdRange) }
+                        ),
+                        step: 1 / (LoudSpotLeveler.thresholdRange.upperBound - LoudSpotLeveler.thresholdRange.lowerBound),
+                        enabled: settings.leveling == .loudSpots,
+                        help: "How far above the clip's typical speech level a stretch may get before Loud Spots turns it down to that line, from +2 to +8 LU."
+                    )
+                }
             }
 
             SignalFlowArrow()

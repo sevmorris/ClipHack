@@ -6,7 +6,7 @@ import SwiftUI
 /// ClipHack's window is.
 ///
 /// The order is a claim about the audio, so it has to match `AudioProcessor`:
-/// high-pass with its phase rotation, dynamic leveling, loudness
+/// high-pass with its phase rotation, leveling, loudness
 /// normalization, the limiter, then the file it writes.
 enum SignalChain {
     /// Every cell shares one grid, so the labels, the controls and the
@@ -182,6 +182,64 @@ struct SignalChainPickerCell<Value: Hashable>: View {
         .padding(.horizontal, 8)
         .frame(width: width, height: SignalChain.cellHeight)
         .help(help)
+    }
+}
+
+/// A stage that is bypassed or runs one of a few ways: its label, one button
+/// per choice stacked where a switch would be, and the chosen one's caption.
+/// The leveling stage is one: off, Loud Spots or Dynamic Leveling. A card for
+/// each would not fit the bar at the window's narrowest.
+struct SignalChainChoiceCell<Choice: Hashable>: View {
+    struct Option {
+        let choice: Choice
+        let title: String
+        let caption: String
+        let help: String
+    }
+
+    /// May hold a line break, for a two-line label.
+    let label: String
+    let options: [Option]
+    @Binding var selection: Choice
+
+    private var selected: Option? { options.first { $0.choice == selection } }
+
+    var body: some View {
+        VStack(spacing: SignalChain.rowGap) {
+            SignalChainLabel(text: label)
+
+            // Three of these and their gaps fill `controlHeight`.
+            VStack(spacing: 2.5) {
+                ForEach(options, id: \.choice) { option in
+                    let isOn = option.choice == selection
+                    Button {
+                        withAnimation(.easeInOut(duration: 0.15)) { selection = option.choice }
+                    } label: {
+                        Text(option.title)
+                            .font(AppFont.sectionLabel)
+                            .kerning(0.4)
+                            .foregroundStyle(isOn ? Color.white : Color.secondary)
+                            .frame(maxWidth: .infinity)
+                            .frame(height: 17)
+                            .background(
+                                Capsule().fill(isOn ? AnyShapeStyle(Color.brandAccent) : AnyShapeStyle(Color.primary.opacity(0.08)))
+                            )
+                            .contentShape(Capsule())
+                    }
+                    .buttonStyle(.plain)
+                    .help(option.help)
+                    .accessibilityLabel(option.title.capitalized)
+                    .accessibilityAddTraits(isOn ? .isSelected : [])
+                }
+            }
+            .frame(height: SignalChain.controlHeight)
+
+            SignalChainCaption(text: selected?.caption ?? "")
+        }
+        .padding(.horizontal, 8)
+        .frame(width: SignalChain.cellWidth, height: SignalChain.cellHeight)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(SignalChain.spokenLabel(label))
     }
 }
 
