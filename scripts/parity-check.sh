@@ -137,7 +137,7 @@ run_chain() {
         O=$(printf '%s' "$m"|awk '/target_offset/{gsub(/[",]/,"",$3);print $3}')
         [ -n "$I" ] || return 1
         # The app skips pass 2 on non-finite measurements (near-silent input).
-        case "$I$T$L$H$O" in *inf*|*nan*) cur="$cur";; *)
+        case "$I$T$L$H$O" in *inf*|*nan*) ;; *)
             "$bin" -y -nostdin -hide_banner -loglevel error -i "$cur" \
                 -af "loudnorm=I=${LUFS_TARGET}:TP=${TP_TARGET}:LRA=20:measured_I=${I}:measured_TP=${T}:measured_LRA=${L}:measured_thresh=${H}:offset=${O}:linear=true" \
                 -c:a pcm_s24le -ar "$SR" -ac 1 "$w/ln.wav" || return 1
