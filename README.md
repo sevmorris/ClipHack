@@ -233,7 +233,7 @@ To run the tests, fetch the binaries first, then use this command:
 xcodebuild test -project ClipHack.xcodeproj -scheme ClipHack -destination 'platform=macOS,arch=arm64'
 ```
 
-CI runs the same tests on macOS 15 and macOS 26 with Xcode 26.3, and on macOS 27 with Xcode 27.
+CI runs the same tests on macOS 15 and macOS 26 with Xcode 26.3, and on macOS 27 with Xcode 27. It runs only when you start it, with `gh workflow run ci.yml`.
 
 To read the release history, look at the [CHANGELOG.md](CHANGELOG.md) file.
 
