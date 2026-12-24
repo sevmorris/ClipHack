@@ -33,7 +33,7 @@ ClipHack is an internal tool. It prepares third-party audio clips (for example: 
 * **Cutting:** You can cut a processed clip in the tool and save it. You do not need a second audio editor.
 * **Uncut copies:** The tool saves an uncut copy of each processed clip in an `orig` folder, so you can make a cut again.
 * **Per-clip output channels:** One clip can be stereo, or take its left or right channel, while the rest of the batch follows the settings.
-* **Presets:** Four built-in presets, and presets that you save yourself.
+* **Presets:** Five built-in presets, and presets that you save yourself.
 * **Trash Originals:** After a file is processed, the tool moves the source file to the Trash. This is on by default.
 * **Updates:** The tool checks for new versions, and installs them itself.
 
@@ -185,7 +185,8 @@ The preset menu is next to the session menu. A preset sets all the processing se
 * **Zoom 48 kHz:** 48 kHz, an 80 Hz high pass, loudness normalization to -18 LUFS, and a -1 dB ceiling. Zoom's audio device operates at 48 kHz.
 * **Broadcast Conform:** The same settings at 44.1 kHz.
 * **Clean & Limit:** A DC block high pass and the limiter only.
-* **Voicemail:** 44.1 kHz mono, an 80 Hz high pass, loudness normalization to -24 LUFS, and a -1 dB ceiling. Drop the voicemails onto the window. While this preset is selected, processed files go to the `vm` folder of the newest episode. The tool does not make this folder: if it is not there, the tool tells you and does not process the files. Select another preset before you process clips. The tool does not keep the selection when you quit.
+* **Clips:** 44.1 kHz mono, an 80 Hz high pass, loudness normalization to -24 LUFS, and a -1 dB ceiling.
+* **Voicemail:** The same settings as **Clips**. Drop the voicemails onto the window. While this preset is selected, processed files go to the `vm` folder of the newest episode. The tool does not make this folder: if it is not there, the tool tells you and does not process the files. Select **Clips** or another preset before you process clips. The tool does not keep the selection when you quit.
 
 To save your own preset, select **Save Current Settings…**. To delete one of your presets, select **Delete Preset**. You cannot delete the built-in presets.
 

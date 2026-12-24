@@ -4,6 +4,11 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.39.0] — 2026-12-23
+
+**Added**
+- **A Clips preset**: 44.1 kHz mono, an 80 Hz high pass, loudness normalization to -24 LUFS and a -1 dB ceiling. It processes as Voicemail does, but leaves the output folder alone. Presets you saved yourself are unaffected.
+
 ## [1.38.1] — 2026-12-23
 
 **Fixed**

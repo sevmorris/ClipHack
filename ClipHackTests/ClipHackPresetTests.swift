@@ -18,13 +18,36 @@ final class ClipHackPresetTests: XCTestCase {
 
     func testBuiltInPresetsInMenuOrder() {
         XCTAssertEqual(ClipHackPreset.builtIn.map(\.name),
-                       ["Zoom 48 kHz", "Broadcast Conform", "Clean & Limit", "Voicemail"])
+                       ["Zoom 48 kHz", "Broadcast Conform", "Clean & Limit", "Clips", "Voicemail"])
         XCTAssertEqual(ClipHackPreset.builtIn.map(\.id.uuidString), [
             "00000000-0000-0000-0000-000000000004",
             "00000000-0000-0000-0000-000000000001",
             "00000000-0000-0000-0000-000000000002",
+            "00000000-0000-0000-0000-000000000006",
             "00000000-0000-0000-0000-000000000005",
         ])
+    }
+
+    /// Clips and Voicemail process alike and differ only in where output goes,
+    /// which hangs on the selection, not the settings.
+    func testClipsProcessesLikeVoicemailButLeavesTheFolderAlone() throws {
+        let clips = try XCTUnwrap(ClipHackPreset.builtIn.first { $0.name == "Clips" })
+        let voicemail = try XCTUnwrap(ClipHackPreset.builtIn.first { $0.name == "Voicemail" })
+        XCTAssertEqual(clips.settings, ClipHackSettings(
+            sampleRate: .s44100, limitDb: -1.0, hpfCutoff: .standard,
+            loudnormEnabled: true, loudnormTarget: -24.0,
+            stereoOutput: false, channel: .left, outputDirectoryPath: nil
+        ))
+        XCTAssertEqual(clips.settings, voicemail.settings)
+
+        let vm = ContentViewModel()
+        vm.settings.outputDirectoryPath = "/Users/example/Show/HT_0381 2026-09-15/clips"
+        vm.applyPreset(voicemail)
+        XCTAssertTrue(vm.usesVoicemailPreset)
+        vm.applyPreset(clips)
+        XCTAssertFalse(vm.usesVoicemailPreset)
+        XCTAssertEqual(vm.presetStore.selectedPreset?.name, "Clips")
+        XCTAssertEqual(vm.processingSettings.outputDirectoryPath, "/Users/example/Show/HT_0381 2026-09-15/clips")
     }
 
     /// Its id stays retired, so nothing could ever resolve to a different
