@@ -4,6 +4,9 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+**Fixed**
+- **Loudness normalization works on a clip whose tags are not UTF-8**, such as an accented title written in Latin-1 by older software. The clip failed with "Could not parse loudnorm analysis output", because one such byte in FFmpeg's log discarded the whole log, and the loudness reading with it.
+
 ## [1.40.0] — 2026-12-23
 
 **Removed**
