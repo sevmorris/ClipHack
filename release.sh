@@ -401,24 +401,42 @@ elif [[ -z "$CI_RUN" ]]; then
     CI_PENDING="no CI run exists for this commit yet"
 else
     IFS=$'\t' read -r CI_STATUS CI_CONCLUSION CI_URL CI_RUN_ID <<<"$CI_RUN"
-    if [[ "$CI_STATUS" != "completed" || "$CI_CONCLUSION" == "cancelled" ]]; then
-        # A run has no conclusion until its last job ends, so one macOS can have
-        # failed while another still waits for a runner, and a cancelled run
-        # says only that. Either may hold a failure already, and the jobs are
-        # where it shows.
-        if ! CI_FAILED_JOBS=$(gh api "repos/${SOURCE_REPO}/actions/runs/${CI_RUN_ID}/jobs?per_page=100" \
-                --jq '[.jobs[] | select(.conclusion == "failure" or .conclusion == "timed_out") | .name]
-                      | join(", ")' 2>/dev/null); then
+    if [[ "$CI_STATUS" != "completed" || "$CI_CONCLUSION" != "success" ]]; then
+        # The run's own word is not enough. It has no conclusion until its last
+        # job ends, so one macOS can have failed while another still waits for a
+        # runner, and a cancelled run says only that. Nor does "failure" mean a
+        # test failed: when GitHub has no Mac to give a job, it cancels the job
+        # and concludes the run a failure. All five runs around 1.41.0 ended that
+        # way on 2026-12-24, with every job that ran green. The jobs tell these
+        # apart. One that never got a runner is cancelled with no runner and no
+        # steps; one cut off part-way has both, and still counts as a failure
+        # when the run says so.
+        if ! CI_JOBS=$(gh api "repos/${SOURCE_REPO}/actions/runs/${CI_RUN_ID}/jobs?per_page=100" \
+                --jq 'def names: map(.name) | join(", ");
+                      def no_runner: .conclusion == "cancelled"
+                          and (.runner_id // 0) == 0 and (.steps // [] | length) == 0;
+                      .jobs
+                      | map(select(.conclusion == "failure" or .conclusion == "timed_out")) as $failed
+                      | map(select(no_runner)) as $waiting
+                      | map(select((no_runner or .conclusion == "success" or .conclusion == "skipped") | not)) as $other
+                      | if ($failed | length) > 0 then "failed\t\($failed | names)"
+                        elif ($waiting | length) > 0 and ($other | length) == 0 then "no-runner\t\($waiting | names)"
+                        else "none\t-" end' 2>/dev/null); then
             CI_PROBLEM="could not query GitHub Actions — check network access and repository permissions"
-        elif [[ -n "$CI_FAILED_JOBS" ]]; then
-            CI_PROBLEM="CI has no result, but a job has already failed: ${CI_FAILED_JOBS}"
-        elif [[ "$CI_STATUS" == "completed" ]]; then
-            CI_PENDING="the CI run was cancelled, with nothing failed"
         else
-            CI_PENDING="CI has not finished — status '${CI_STATUS}', nothing failed so far"
+            IFS=$'\t' read -r CI_VERDICT CI_JOB_NAMES <<<"$CI_JOBS"
+            if [[ "$CI_VERDICT" == "failed" ]]; then
+                CI_PROBLEM="a CI job failed: ${CI_JOB_NAMES}"
+            elif [[ "$CI_STATUS" != "completed" ]]; then
+                CI_PENDING="CI has not finished — status '${CI_STATUS}', nothing failed so far"
+            elif [[ "$CI_CONCLUSION" == "cancelled" ]]; then
+                CI_PENDING="the CI run was cancelled, with nothing failed"
+            elif [[ "$CI_CONCLUSION" == "failure" && "$CI_VERDICT" == "no-runner" ]]; then
+                CI_PENDING="GitHub had no runner for ${CI_JOB_NAMES}, and nothing that ran failed"
+            else
+                CI_PROBLEM="CI concluded '${CI_CONCLUSION}'"
+            fi
         fi
-    elif [[ "$CI_CONCLUSION" != "success" ]]; then
-        CI_PROBLEM="CI concluded '${CI_CONCLUSION}'"
     fi
 fi
 
