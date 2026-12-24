@@ -4,6 +4,9 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+**Fixed**
+- **Saving to another drive is no longer refused with "0 MB free".** The figure macOS gives for free space can be 0 on a volume other than the startup disk, however much is free, and ClipHack then refused the batch. When it is 0, ClipHack goes by the plain free-space figure.
+
 ## [1.40.0] — 2026-12-23
 
 **Removed**
