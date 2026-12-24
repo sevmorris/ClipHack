@@ -6,6 +6,7 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 **Developer**
 - `release.sh` no longer waits for CI. It stops only when the commit's CI run has failed, or a job in an unfinished run has, and warns when CI has no result yet, or when GitHub had no runner for a job and marked the run as failed for it. It still runs the test suite itself before it builds.
+- CI's Mac tests run only when they are started by hand, with `gh workflow run ci.yml`. `release.sh` still runs the full suite before it builds.
 
 ## [1.41.0] — 2026-12-24
 
