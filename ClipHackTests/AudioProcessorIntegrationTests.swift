@@ -63,6 +63,25 @@ final class AudioProcessorIntegrationTests: XCTestCase {
                        "a mono output from the left channel says so")
     }
 
+    /// FFmpeg's log repeats the source's tags byte for byte, and the loudness
+    /// reading is in that same log. A tag that isn't UTF-8 used to empty the
+    /// whole log, so a clip with loudness normalization on failed.
+    func testNormalizesAClipWhoseTagsAreNotUTF8() async throws {
+        let tools = try XCTUnwrap(tools)
+        let source = try IntegrationFFmpeg.makeLatin1TitledWAV(
+            ffmpeg: tools.ffmpeg, directory: workDir, name: "latin1.wav")
+
+        var settings = ClipHackSettings()
+        settings.loudnormEnabled = true
+        settings.outputDirectoryPath = workDir.path
+
+        let batch = try await AudioProcessor(settings: settings).run(inputs: [
+            JobInput(id: UUID(), url: source),
+        ])
+        XCTAssertEqual(batch.failures.map(\.message), [])
+        XCTAssertEqual(batch.successes.count, 1)
+    }
+
     /// Reads a file's channel count, so the assertions above are about the
     /// audio that was actually written rather than the arguments we passed.
     private func channelCount(ffprobe: String, url: URL) throws -> Int {
