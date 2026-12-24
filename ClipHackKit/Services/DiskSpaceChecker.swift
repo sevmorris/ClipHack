@@ -6,6 +6,7 @@ enum DiskSpaceChecker {
     /// A job's intermediate files stay in the temporary folder until it ends. A
     /// stereo clip has three at most: resampled, high-passed and leveled. (One
     /// channel of it has a fourth, but all after the first are half the size.)
+    /// Only one leveler runs, and Loud Spots' gain signal is too small to count.
     /// They are 32-bit float, 4/3 the size of a 24-bit clip, which makes four.
     private static let tempMultiplier: Int64 = 4
 

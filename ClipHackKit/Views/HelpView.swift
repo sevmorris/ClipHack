@@ -92,7 +92,7 @@ public struct HelpView: View {
                         "Resample to target sample rate (skipped if already matching).",
                         "Channel extraction — pan stereo to mono (left or right channel).",
                         "High-pass filter + phase rotation — removes low-frequency rumble and DC offset; allpass filter corrects phase shift. Always applied.",
-                        "Dynamic Leveling — bidirectional dynaudnorm, which lifts quiet passages and tames loud ones.",
+                        "Leveling — Loud Spots, which turns down only the stretches well above the typical level, or Dynamic Leveling, bidirectional dynaudnorm, which lifts quiet passages and tames loud ones.",
                         "Loudness Norm — two-pass EBU R128 loudness normalization to a target LUFS.",
                         "Brick-wall limiting that holds sample peaks at your ceiling."
                     ])
@@ -105,7 +105,10 @@ public struct HelpView: View {
                     definition("Mono / Stereo", "Mono outputs one channel. Stereo outputs two, and a mono source becomes dual mono; a source with more than two channels keeps them.")
                     definition("Left / Right", "For mono output from a stereo source, the channel to keep. ClipHack takes that channel rather than mixing the two down. Off while Stereo is selected.")
                     definition("High Pass", "High-pass filter cutoff — three options. DC (20 Hz): removes DC offset only, passes all audible content including bass fundamentals. 40 Hz: removes subsonic rumble while preserving music bass. 80 Hz: standard voice HPF, removes proximity effect and handling noise.")
-                    definition("Dynamic Leveling", "Enables bidirectional dynamic normalization (dynaudnorm). Lifts quiet voices and tames loud ones. Best for panel recordings, live Q&As, or multi-guest interviews where voices are at inconsistent levels — not for regular solo voice use. Strength, from Gentle to Aggressive, controls how quickly and strongly the leveling responds.")
+                    definition("Leveling", "Off, Loud Spots or Dynamic. Only one leveler runs at a time.")
+                    definition("Loud Spots", "Finds the typical level of the speech in the clip, and turns each stretch that is more than Above Typical over it, such as a laugh or a shout, down to that line. The change starts about a second before the stretch and ends about a second after it. Nothing is ever turned up, and the rest of the clip is left as it was. Best for a solo voice or an interview with a few loud moments. A clip under 3 seconds passes through unchanged.")
+                    definition("Above Typical", "How far above the typical level a stretch can go before Loud Spots turns it down, from +2 to +8 LU. The default is +4. A lower value changes more of the clip.")
+                    definition("Dynamic Leveling", "Bidirectional dynamic normalization (dynaudnorm). Lifts quiet voices and tames loud ones. Best for panel recordings, live Q&As, or multi-guest interviews where voices are at inconsistent levels — not for a solo voice, where the room tone can rise in each pause: use Loud Spots for that. Strength, from Gentle to Aggressive, controls how quickly and strongly the leveling responds.")
                     definition("Loudness Norm", "Enables two-pass EBU R128 loudness normalization. It applies one gain to the whole clip, and the limiter turns down any peak that goes over the ceiling. A clip with many such peaks can land under the target.")
                     definition("Target", "Loudness normalization target in LUFS, from -35 to -14. -18 LUFS is a common podcast insertion target.")
                     definition("Limiter", "Brick-wall limiter ceiling, from -6 dB to -1 dB, applied to sample peaks. Always on: it sets the maximum peak level of the output.")
