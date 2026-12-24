@@ -1092,28 +1092,37 @@ final class ContentViewModel {
         "ClipHack can't write to \"\(temporarySessionFolder.lastPathComponent)\". Grant access in System Settings ▸ Privacy & Security ▸ Files and Folders."
     }
 
-    /// The Voicemail preset is selected, so a run's output goes to the episode's
-    /// `vm` folder. Held only as the selection, which a relaunch clears: the
-    /// next episode's clips can't end up there because of last week's voicemails.
+    /// The Voicemail preset is selected, so a run's files are voicemails. Held
+    /// only as the selection, which a relaunch clears: the next episode's clips
+    /// can't end up in `vm` because of last week's voicemails.
     var usesVoicemailPreset: Bool {
         presetStore.selectedPresetID == ClipHackPreset.voicemailID
     }
 
-    /// Where the open episode keeps its voicemails; nil when there is no
-    /// episode, or prep made no `vm` folder in it.
-    var voicemailFolder: URL? {
-        currentSession.flatMap(ClipSessionStore.voicemailFolder)
+    /// The selected preset, when it says which of the episode's folders output
+    /// goes to. nil in a temporary session, which has a folder of its own.
+    var folderPreset: (name: String, subfolder: String)? {
+        guard !isTemporarySession, let preset = presetStore.selectedPreset,
+              let subfolder = preset.outputSubfolder else { return nil }
+        return (preset.name, subfolder)
+    }
+
+    /// Where `folderPreset` saves; nil when there is no episode, or prep made
+    /// no such folder in it.
+    var presetFolder: URL? {
+        guard let folderPreset, let currentSession else { return nil }
+        return ClipSessionStore.subfolder(folderPreset.subfolder, of: currentSession)
     }
 
     /// The settings a run processes with: the saved ones, with a temporary
-    /// session's folder, or the episode's `vm` folder for voicemails, standing
-    /// in for the output folder. A copy, never saved.
+    /// session's folder, or the one the Clips or Voicemail preset saves in,
+    /// standing in for the output folder. A copy, never saved.
     var processingSettings: ClipHackSettings {
         var copy = settings
         if isTemporarySession {
             copy.outputDirectoryPath = temporarySessionFolder.path
-        } else if usesVoicemailPreset, let voicemailFolder {
-            copy.outputDirectoryPath = voicemailFolder.path
+        } else if let presetFolder {
+            copy.outputDirectoryPath = presetFolder.path
         }
         return copy
     }
@@ -1130,11 +1139,11 @@ final class ContentViewModel {
         guard !processable.isEmpty else { return }
 
         let areVoicemails = usesVoicemailPreset
-        if areVoicemails, !isTemporarySession, voicemailFolder == nil {
-            alertTitle = "No Voicemail Folder"
+        if let folderPreset, presetFolder == nil {
+            alertTitle = "No \(folderPreset.name) Folder"
             alertMessage = currentSession.map {
-                "\($0.title) has no \(ClipSessionStore.voicemailSubfolder) folder, which is where the Voicemail preset saves. Make one, or choose another preset."
-            } ?? "The Voicemail preset saves in the episode's \(ClipSessionStore.voicemailSubfolder) folder, and no episode is open. Choose a show folder from the session menu."
+                "\($0.title) has no \(folderPreset.subfolder) folder, which is where the \(folderPreset.name) preset saves. Make one, or choose another preset."
+            } ?? "The \(folderPreset.name) preset saves in the episode's \(folderPreset.subfolder) folder, and no episode is open. Choose a show folder from the session menu."
             return
         }
 

@@ -180,13 +180,13 @@ The show folder usually holds other folders too, for example templates and share
 
 ## Presets
 
-The preset menu is next to the session menu. A preset sets all the processing settings at one time. Only **Voicemail** changes where processed files go. These are the built-in presets:
+The preset menu is next to the session menu. A preset sets all the processing settings at one time. Only **Clips** and **Voicemail** change where processed files go. These are the built-in presets:
 
 * **Zoom 48 kHz:** 48 kHz, an 80 Hz high pass, loudness normalization to -18 LUFS, and a -1 dB ceiling. Zoom's audio device operates at 48 kHz.
 * **Broadcast Conform:** The same settings at 44.1 kHz.
 * **Clean & Limit:** A DC block high pass and the limiter only.
-* **Clips:** 44.1 kHz mono, an 80 Hz high pass, loudness normalization to -24 LUFS, and a -1 dB ceiling.
-* **Voicemail:** The same settings as **Clips**. Drop the voicemails onto the window. While this preset is selected, processed files go to the `vm` folder of the newest episode. The tool does not make this folder: if it is not there, the tool tells you and does not process the files. Select **Clips** or another preset before you process clips. The tool does not keep the selection when you quit.
+* **Clips:** 44.1 kHz mono, an 80 Hz high pass, loudness normalization to -24 LUFS, and a -1 dB ceiling. While this preset is selected, processed files go to the `clips` folder of the newest episode, and you cannot choose a different output folder.
+* **Voicemail:** The same settings as **Clips**. Drop the voicemails onto the window. While this preset is selected, processed files go to the `vm` folder of the newest episode. The tool does not make the `clips` or `vm` folder: if the folder is not there, the tool tells you and does not process the files. Select **Clips** or another preset before you process clips. The tool does not keep the selection when you quit.
 
 To save your own preset, select **Save Current Settings…**. To delete one of your presets, select **Delete Preset**. You cannot delete the built-in presets.
 

@@ -19,12 +19,12 @@ public struct HelpView: View {
                          destination: URL(string: "https://sevmorris.github.io/ClipHack/manual/")!)
                 }
                 section("Presets") {
-                    text("Presets save and recall all processing settings at once; only Voicemail changes where processed files go. Five built-in presets are included:")
+                    text("Presets save and recall all processing settings at once; only Clips and Voicemail change where processed files go. Five built-in presets are included:")
                     VStack(alignment: .leading, spacing: 8) {
                         definition("Zoom 48 kHz", "Like Broadcast Conform, but at 48 kHz, the rate Zoom's audio device runs at, so nothing is resampled on the way in.")
                         definition("Broadcast Conform", "Broadcast clips (news, ads) played live into a Zoom call via Farrago/Loopback. Loudness normalized to -18 LUFS.")
                         definition("Clean & Limit", "Minimal processing — high-pass at DC block + limiter only. Good for already well-produced sources that just need a safety ceiling.")
-                        definition("Clips", "Clips for the show: mono at 44.1 kHz, loudness normalized to -24 LUFS.")
+                        definition("Clips", "Clips for the show: mono at 44.1 kHz, loudness normalized to -24 LUFS. While this preset is selected, processed files go to the episode's clips folder.")
                         definition("Voicemail", "The same settings as Clips. Drop voicemails onto the window and process them. While this preset is selected, processed files go to the episode's vm folder. Choose Clips or another preset before you process clips; quitting clears the selection.")
                     }
                     text("To save your own preset, open the preset menu and choose **Save Current Settings…**. To delete a custom preset, choose **Delete Preset** from the same menu. Built-in presets cannot be deleted.")
@@ -114,7 +114,7 @@ public struct HelpView: View {
                     definition("Limiter", "Brick-wall limiter ceiling, from -6 dB to -1 dB, applied to sample peaks. Always on: it sets the maximum peak level of the output.")
                     definition("Output", "The last card in the chain sums up what comes out: a 24-bit WAV at the panel's sample rate, in stereo or one named channel.")
                     definition("Trash Originals", "On by default. Moves each source file to the Trash once its processed output is written — the output is checked on disk first, and a file that fails to process, or may be damaged, is always kept. Recover anything you want back from the Trash. Reusing the link of a downloaded clip whose audio has been trashed doesn't fetch it again on its own: ClipHack asks, and Download Again fetches it.")
-                    definition("Output Directory", "Where processed files go. Following the newest episode points it at that episode's clips folder; with no show folder set, output goes beside the source file. Choose… sets another folder until the next episode arrives, and Reset goes back to beside the source. In a temporary session they change only that session's folder; see Sessions.")
+                    definition("Output Directory", "Where processed files go. Following the newest episode points it at that episode's clips folder; with no show folder set, output goes beside the source file. Choose… sets another folder until the next episode arrives, and Reset goes back to beside the source. With the Clips or Voicemail preset selected, the preset sets the folder and there is nothing to choose. In a temporary session they change only that session's folder; see Sessions.")
                 }
                 section("Per-Clip Output Channels") {
                     text("Some clips want stereo and others want one channel of a stereo source. Right-click a row and use **Output Channels** to set that clip on its own: Stereo, Mono — Left, Mono — Right, or Follow Settings to go back to the panel.")

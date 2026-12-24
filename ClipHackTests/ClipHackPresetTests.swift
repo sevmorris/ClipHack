@@ -28,9 +28,9 @@ final class ClipHackPresetTests: XCTestCase {
         ])
     }
 
-    /// Clips and Voicemail process alike and differ only in where output goes,
-    /// which hangs on the selection, not the settings.
-    func testClipsProcessesLikeVoicemailButLeavesTheFolderAlone() throws {
+    /// Clips and Voicemail process alike and differ only in the episode folder
+    /// each saves in. No other preset, built in or saved, names one.
+    func testClipsAndVoicemailProcessAlikeAndNameTheirFolders() throws {
         let clips = try XCTUnwrap(ClipHackPreset.builtIn.first { $0.name == "Clips" })
         let voicemail = try XCTUnwrap(ClipHackPreset.builtIn.first { $0.name == "Voicemail" })
         XCTAssertEqual(clips.settings, ClipHackSettings(
@@ -39,15 +39,8 @@ final class ClipHackPresetTests: XCTestCase {
             stereoOutput: false, channel: .left, outputDirectoryPath: nil
         ))
         XCTAssertEqual(clips.settings, voicemail.settings)
-
-        let vm = ContentViewModel()
-        vm.settings.outputDirectoryPath = "/Users/example/Show/HT_0381 2026-09-15/clips"
-        vm.applyPreset(voicemail)
-        XCTAssertTrue(vm.usesVoicemailPreset)
-        vm.applyPreset(clips)
-        XCTAssertFalse(vm.usesVoicemailPreset)
-        XCTAssertEqual(vm.presetStore.selectedPreset?.name, "Clips")
-        XCTAssertEqual(vm.processingSettings.outputDirectoryPath, "/Users/example/Show/HT_0381 2026-09-15/clips")
+        XCTAssertEqual(ClipHackPreset.builtIn.map(\.outputSubfolder), [nil, nil, nil, "clips", "vm"])
+        XCTAssertNil(ClipHackPreset(name: "Clips", settings: clips.settings).outputSubfolder)
     }
 
     /// Its id stays retired, so nothing could ever resolve to a different
