@@ -304,4 +304,16 @@ final class ContentViewModelTemporarySessionTests: XCTestCase {
         XCTAssertTrue(vm.alertMessage?.contains("Files and Folders") ?? false,
                       "the saved folder is writable; the temporary one is what was checked")
     }
+
+    /// The Clips and Voicemail presets name an episode's folder, and a
+    /// temporary session is no episode.
+    func testAPresetThatSetsTheFolderGivesWayToTheTemporarySession() throws {
+        let (vm, session) = try makeViewModel()
+        vm.applyPreset(try XCTUnwrap(ClipHackPreset.builtIn.first { $0.id == ClipHackPreset.clipsID }))
+        XCTAssertEqual(vm.processingSettings.outputDirectoryPath, session.clipsFolder.path)
+
+        XCTAssertTrue(vm.openTemporarySession())
+        XCTAssertNil(vm.folderPreset)
+        XCTAssertEqual(vm.processingSettings.outputDirectoryPath, desk.path)
+    }
 }

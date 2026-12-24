@@ -4,11 +4,6 @@ import AppKit
 struct SettingsView: View {
     @Bindable var viewModel: ContentViewModel
 
-    /// The Voicemail preset, not the saved folder, says where output goes.
-    private var filesVoicemail: Bool {
-        viewModel.usesVoicemailPreset && !viewModel.isTemporarySession
-    }
-
     var body: some View {
         ScrollView(.vertical, showsIndicators: false) {
             VStack(alignment: .leading, spacing: 0) {
@@ -75,8 +70,10 @@ struct SettingsView: View {
                         .foregroundStyle(.tertiary)
                         .kerning(0.4)
                     // Where output goes, which in a temporary session is its
-                    // own folder, not the saved one.
-                    if !filesVoicemail || viewModel.voicemailFolder != nil,
+                    // own folder, and with the Clips or Voicemail preset the
+                    // episode's, not the saved one.
+                    let folderPreset = viewModel.folderPreset
+                    if folderPreset == nil || viewModel.presetFolder != nil,
                        let path = viewModel.processingSettings.outputDirectoryPath {
                         Text(ContentViewModel.folderDisplayName(path))
                             .font(AppFont.help)
@@ -84,8 +81,10 @@ struct SettingsView: View {
                             .truncationMode(.middle)
                             .foregroundStyle(.secondary)
                             .help(path)
-                    } else if filesVoicemail {
-                        Text("No vm folder in this episode")
+                    } else if let folderPreset {
+                        Text(viewModel.currentSession == nil
+                             ? "No episode is open"
+                             : "No \(folderPreset.subfolder) folder in this episode")
                             .font(AppFont.help)
                             .foregroundStyle(Color.meterWarning)
                     } else {
@@ -93,8 +92,8 @@ struct SettingsView: View {
                             .font(AppFont.help)
                             .foregroundStyle(.secondary)
                     }
-                    if filesVoicemail {
-                        Text("Set by the Voicemail preset.")
+                    if let folderPreset {
+                        Text("Set by the \(folderPreset.name) preset.")
                             .font(AppFont.help)
                             .foregroundStyle(.secondary)
                     } else {

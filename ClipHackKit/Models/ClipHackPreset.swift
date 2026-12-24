@@ -21,8 +21,19 @@ struct ClipHackPreset: Identifiable, Codable, Equatable {
     /// nothing to migrate.
     static let retiredNormalizeAndLimitID = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
 
-    /// The one preset that also says where output goes, so it is known by its id.
+    /// The two presets that also say where output goes, so they are known by id.
     static let voicemailID = UUID(uuidString: "00000000-0000-0000-0000-000000000005")!
+    static let clipsID = UUID(uuidString: "00000000-0000-0000-0000-000000000006")!
+
+    /// The episode's subfolder this preset saves in, whatever Output Dir says;
+    /// nil for every preset that leaves the folder alone.
+    var outputSubfolder: String? {
+        switch id {
+        case Self.clipsID: ClipSessionStore.clipsSubfolder
+        case Self.voicemailID: ClipSessionStore.voicemailSubfolder
+        default: nil
+        }
+    }
 
     static let builtIn: [ClipHackPreset] = [
         // Zoom / Loopback path: 48 kHz matches ZoomAudioDevice; −18 LUFS for live injection.
@@ -73,8 +84,9 @@ struct ClipHackPreset: Identifiable, Codable, Equatable {
             )
         ),
         // The show's own clips: mono at the level its session is mixed at.
+        // While it is selected, output goes to the episode's clips folder.
         ClipHackPreset(
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000006")!,
+            id: clipsID,
             name: "Clips",
             settings: ClipHackSettings(
                 sampleRate: .s44100,

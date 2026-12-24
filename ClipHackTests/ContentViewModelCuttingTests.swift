@@ -159,10 +159,11 @@ final class ContentViewModelCuttingTests: XCTestCase {
         XCTAssertTrue(condition(), what)
     }
 
-    private func process(_ source: URL, preset: String) async throws -> ContentViewModel {
+    private func process(_ source: URL, preset: String, outputTo chosen: URL? = nil) async throws -> ContentViewModel {
         let vm = ContentViewModel()
         vm.trashOriginalsEnabled = false
         vm.openSession(try XCTUnwrap(ClipSessionStore.newestEpisode(inRoot: root)))
+        if let chosen { vm.settings.outputDirectoryPath = chosen.path }
         vm.applyPreset(try XCTUnwrap(ClipHackPreset.builtIn.first { $0.name == preset }))
         vm.addFiles([source])
         try await waitUntil("analyzed") { vm.hasProcessableFiles }
@@ -206,6 +207,28 @@ final class ContentViewModelCuttingTests: XCTestCase {
         XCTAssertEqual(vm.alertTitle, "No Voicemail Folder")
         XCTAssertFalse(vm.files[0].isProcessed)
         XCTAssertEqual(try names(clips), [])
+    }
+
+    func testTheClipsPresetSavesInTheClipsFolderWhateverOutputDirSays() async throws {
+        let elsewhere = root.appendingPathComponent("elsewhere", isDirectory: true)
+        try fm.createDirectory(at: elsewhere, withIntermediateDirectories: true)
+
+        let vm = try await process(dropped("drill.wav"), preset: "Clips", outputTo: elsewhere)
+
+        XCTAssertNil(vm.alertMessage)
+        XCTAssertEqual(try names(clips), ["drill-44knorm-clipped-1dB.wav", "orig"], "with its uncut copy")
+        XCTAssertEqual(try names(elsewhere), [])
+        XCTAssertFalse(vm.files[0].isVoicemail)
+
+        vm.applyPreset(ClipHackPreset.builtIn[0])
+        XCTAssertEqual(savedFolder(vm.processingSettings), "elsewhere", "the chosen folder comes back with another preset")
+    }
+
+    func testClipsWithNoClipsFolderSaysSoAndProcessesNothing() async throws {
+        try fm.removeItem(at: clips)
+        let vm = try await process(dropped("drill.wav"), preset: "Clips")
+        XCTAssertEqual(vm.alertTitle, "No Clips Folder")
+        XCTAssertFalse(vm.files[0].isProcessed)
     }
 
     func testAClipsCutIsMarkedOnceItIsProcessed() async throws {
