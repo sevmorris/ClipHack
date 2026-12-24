@@ -4,6 +4,11 @@ All notable changes to ClipHack are documented here. Version numbers match GitHu
 
 ## [Unreleased]
 
+## [1.40.0] — 2026-12-23
+
+**Removed**
+- **The Zoom 48 kHz, Broadcast Conform and Clean & Limit presets.** Clips and Voicemail are the built-in presets now. Presets you saved yourself are unaffected, and every setting the three used is still there to set by hand and save. All three were mono with a -1 dB ceiling. Zoom 48 kHz: 48 kHz, an 80 Hz high pass, -18 LUFS. Broadcast Conform: the same at 44.1 kHz. Clean & Limit: 44.1 kHz, the DC block high pass, no loudness normalization.
+
 ## [1.39.1] — 2026-12-23
 
 **Changed**

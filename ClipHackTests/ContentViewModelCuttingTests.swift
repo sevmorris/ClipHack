@@ -198,7 +198,7 @@ final class ContentViewModelCuttingTests: XCTestCase {
         XCTAssertEqual(vm.renameFile(id: vm.files[0].id, to: "Bob from Ohio"), .renamed)
         XCTAssertEqual(try names(vmFolder), ["Bob from Ohio.wav"])
 
-        vm.applyPreset(ClipHackPreset.builtIn[0])
+        vm.applyPreset(ClipHackPreset(name: "Mine", settings: vm.settings))
         XCTAssertEqual(savedFolder(vm.processingSettings), clips.lastPathComponent)
     }
 
@@ -220,7 +220,7 @@ final class ContentViewModelCuttingTests: XCTestCase {
         XCTAssertEqual(try names(elsewhere), [])
         XCTAssertFalse(vm.files[0].isVoicemail)
 
-        vm.applyPreset(ClipHackPreset.builtIn[0])
+        vm.applyPreset(ClipHackPreset(name: "Mine", settings: vm.settings))
         XCTAssertEqual(savedFolder(vm.processingSettings), "elsewhere", "the chosen folder comes back with another preset")
     }
 

@@ -12,14 +12,18 @@ struct ClipHackPreset: Identifiable, Codable, Equatable {
         self.settings = settings
     }
 
-    /// The id the retired "Normalize & Limit" preset had. Never reuse it.
+    /// The ids the retired presets had: Broadcast Conform, Clean & Limit,
+    /// Normalize & Limit (retired in 1.33.1) and Zoom 48 kHz. Never reuse one.
     ///
-    /// Retired in 1.33.1: once RNNoise, the de-esser and leveling left the
-    /// presets, it carried exactly Broadcast Conform's settings. Nothing stores
-    /// a built-in preset's id — the selection lives in memory and a saved
-    /// preset keeps its own id and a full copy of its settings — so there is
-    /// nothing to migrate.
-    static let retiredNormalizeAndLimitID = UUID(uuidString: "00000000-0000-0000-0000-000000000003")!
+    /// Nothing stores a built-in preset's id — the selection lives in memory
+    /// and a saved preset keeps its own id and a full copy of its settings —
+    /// so there is nothing to migrate.
+    static let retiredIDs = [
+        UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
+        UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
+        UUID(uuidString: "00000000-0000-0000-0000-000000000003")!,
+        UUID(uuidString: "00000000-0000-0000-0000-000000000004")!,
+    ]
 
     /// The two presets that also say where output goes, so they are known by id.
     static let voicemailID = UUID(uuidString: "00000000-0000-0000-0000-000000000005")!
@@ -36,53 +40,6 @@ struct ClipHackPreset: Identifiable, Codable, Equatable {
     }
 
     static let builtIn: [ClipHackPreset] = [
-        // Zoom / Loopback path: 48 kHz matches ZoomAudioDevice; −18 LUFS for live injection.
-        ClipHackPreset(
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000004")!,
-            name: "Zoom 48 kHz",
-            settings: ClipHackSettings(
-                sampleRate: .s48000,
-                limitDb: -1.0,
-                hpfCutoff: .standard,
-                loudnormEnabled: true,
-                loudnormTarget: -18.0,
-                stereoOutput: false,
-                channel: .left,
-                outputDirectoryPath: nil
-            )
-        ),
-        // Broadcast clips (news, ads) played live into a Zoom call via Farrago/Loopback.
-        // High-pass filter + loudness normalized to -18 LUFS.
-        ClipHackPreset(
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000001")!,
-            name: "Broadcast Conform",
-            settings: ClipHackSettings(
-                sampleRate: .s44100,
-                limitDb: -1.0,
-                hpfCutoff: .standard,
-                loudnormEnabled: true,
-                loudnormTarget: -18.0,
-                stereoOutput: false,
-                channel: .left,
-                outputDirectoryPath: nil
-            )
-        ),
-        // Minimal processing — high-pass at DC block + limiter only. Good for already
-        // well-produced sources that just need a safety ceiling.
-        ClipHackPreset(
-            id: UUID(uuidString: "00000000-0000-0000-0000-000000000002")!,
-            name: "Clean & Limit",
-            settings: ClipHackSettings(
-                sampleRate: .s44100,
-                limitDb: -1.0,
-                hpfCutoff: .dcBlock,
-                loudnormEnabled: false,
-                loudnormTarget: -18.0,
-                stereoOutput: false,
-                channel: .left,
-                outputDirectoryPath: nil
-            )
-        ),
         // The show's own clips: mono at the level its session is mixed at.
         // While it is selected, output goes to the episode's clips folder.
         ClipHackPreset(
